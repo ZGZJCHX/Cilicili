@@ -1,0 +1,29 @@
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap: 40px 20px; }
+.section { margin-bottom: var(--s7); }
+.sectionHead { display: flex; align-items: baseline; gap: var(--s2); margin-bottom: var(--s3); }
+.sectionHead h2 { font-size: var(--fs-lead); line-height: var(--lh-lead); }
+.sectionHead small { color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.note { display: flex; align-items: center; gap: var(--s3); min-height: 40px; color: var(--text-3); }
+.expand { display: flex; justify-content: center; margin-top: var(--s3); }
+.filter { margin-bottom: var(--s4); }
+.tabsRow { overflow-x: auto; scrollbar-width: none; }
+.subs { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s3); }
+/* 和追番索引的风格筛选同一种外形 */
+.chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--s1); max-height: var(--h-sm); overflow: hidden; }
+.chips.all { max-height: none; }
+.chips button { height: var(--h-sm); padding: 0 12px; border-radius: var(--r-full); color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
+.chips button:hover { background: var(--hover); color: var(--text); }
+.chips button[aria-selected='true'] { background: var(--sel); box-shadow: var(--sel-rim); color: var(--text); }
+.card { min-width: 0; cursor: pointer; border-radius: var(--r-in); }
+/* 悬停底板和倾斜由 ui/tilt.ts 给，和视频卡一样 */
+.lift { position: relative; isolation: isolate; }
+.coverBox { position: relative; transition: scale var(--t-mid) var(--ease); }
+.card:active:not(:has(button:active)) .coverBox { scale: .985; transition: none; }
+.cover { aspect-ratio: 16/9; border-radius: var(--r-in); }
+.meta { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; gap: 12px; padding: 32px 12px 8px; border-radius: 0 0 var(--r-in) var(--r-in); background: linear-gradient(#0000, #00000024 20%, #0000008f 52%, #0000009e); color: #fff; font: 500 var(--fs-xs)/var(--lh-xs) var(--font-title); font-variant-numeric: tabular-nums; }
+.meta span:first-child { display: inline-flex; align-items: center; gap: 4px; }
+.meta span:last-child { min-width: 0; }
+.body { position: relative; z-index: 2; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; padding-top: 12px; }
+.body h3 { font-size: var(--fs-card); font-weight: 500; font-family: var(--font-title); line-height: var(--lh-card); }
+.body button { display: block; max-width: 100%; color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.body button:hover { color: var(--link); }

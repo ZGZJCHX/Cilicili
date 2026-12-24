@@ -1,0 +1,44 @@
+{
+  "name": "cilicili",
+  "productName": "Cilicili",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main/main.cjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint:style": "node scripts/lint-style.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test --import tsx tests/**/*.test.ts",
+    "pack": "node scripts/pack.mjs",
+    "dist": "node scripts/pack.mjs --dist"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-virtual": "^3.15.4",
+    "hls.js": "^1.7.5",
+    "lucide-react": "^1.96.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shaka-player": "^5.3.10",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.6.1",
+    "esbuild": "^0.28.2",
+    "resedit": "^3.1.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "zod": "^4.6.7"
+  },
+  "description": "第三方哔哩哔哩 Windows 桌面客户端",
+  "license": "MIT"
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+# 本机的测试窗口、截图、备份
+.out/
+.profiles/
+.variants/
+# 真实接口样本和开发笔记，含账号数据，不公开
+fixtures/
+docs/*
+!docs/img/
+*.log

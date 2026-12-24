@@ -1,0 +1,3 @@
+.emote { display: inline-block; width: 1.5em; height: 1.5em; margin: 0 1px; vertical-align: -0.38em; object-fit: contain; }
+.big { display: inline-block; width: 50px; height: 50px; margin: 0 2px; vertical-align: bottom; object-fit: contain; }
+.inline { width: 32px; height: 32px; margin-block: -4px; vertical-align: middle; }

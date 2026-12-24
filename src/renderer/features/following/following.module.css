@@ -1,0 +1,27 @@
+.fresh { position: sticky; top: 0; z-index: 20; height: 0; display: flex; justify-content: center; } .fresh button { background: var(--mat-clear); box-shadow: var(--clear-shadow); animation: in var(--t-mid) var(--ease); }
+@keyframes in { from { opacity: 0; transform: translateY(-10px); } }
+.further { display: flex; justify-content: center; padding: var(--s5) 0; }
+.tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s4); }
+.section + .section { margin-top: var(--s6); } .section h2 { margin-bottom: var(--s3); font-size: var(--fs-lead); line-height: var(--lh-lead); }
+.video { min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 270px; } /* 看完的照常亮，只有标题退一档 */ .video[data-done] h3 { color: var(--text-2); }
+
+/* 流＋阅读栏。右栏贴住视口自己滚，和流互不带动 */
+.split[data-wide] { display: grid; grid-template-columns: minmax(0, 1fr) clamp(420px, 31%, 524px); gap: 40px; align-items: start; } .flow { min-width: 0; }
+.reader { position: sticky; top: 0; height: calc(var(--vh) - var(--topbar) - 28px); min-width: 0; } .reader > div:first-child { overscroll-behavior: contain; outline: 0; }
+/* 回顶、刷新用外层那一组，右栏里不再出一份 */
+.reader > div + :global(.float) { display: none; }
+.reading { padding: 0 12px 48px 0; } .readComments { margin-top: var(--s2); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.masonry { display: flex; gap: 16px; align-items: flex-start; min-width: 0; } .col { flex: 1 1 0; min-width: 0; max-width: 680px; display: flex; flex-direction: column; gap: 16px; }
+.dyn { position: relative; content-visibility: auto; border-radius: var(--r-in); }
+/* 选中的卡：整张换成无色玻璃，不画左侧色条（圆角上会弯） */
+.dyn[data-sel] > article { background: var(--sel), var(--surface); box-shadow: var(--sel-rim); /* 底变亮，小字跟着提亮 */ --text-2: color-mix(in srgb, var(--text) 85%, transparent); --text-3: color-mix(in srgb, var(--text) 75%, transparent); }
+.dynsk { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; border-radius: var(--r-in); background: var(--surface); } .dynsk > div:first-child { display: flex; gap: 12px; align-items: center; animation: none; background: none; } .dynsk > div:first-child > div:last-child { display: grid; gap: 8px; }
+
+.side { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 12px 48px 0; } .side h2 { display: flex; align-items: center; height: var(--h-md); line-height: var(--lh-lead); margin-bottom: var(--s2); font-size: var(--fs-lead); } .side * + h2 { margin-top: var(--s6); } .side > p { color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.live { display: flex; align-items: center; gap: 12px; width: calc(100% + 8px); margin-left: -8px; padding: 8px; border-radius: var(--r-in); } button.live:hover { background: var(--hover); } .live > span { min-width: 0; } .live b { display: block; font-size: var(--fs-card); line-height: var(--lh-card); } .live small { display: block; color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.ups { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px 4px; margin: 0 -8px; } .ups button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 4px; border-radius: var(--r-in); } .ups button:hover { background: var(--hover); } .ups small { max-width: 100%; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-2); }
+.face { position: relative; } .face i { position: absolute; right: 0; top: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); border: 2px solid var(--bg); }
+
+.up { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3) 20px; padding: var(--s2) 0 var(--s4); } .upinfo { flex: 1 1 300px; min-width: 0; } .upinfo h1 { font-size: var(--fs-xl); font-weight: 500; font-family: var(--font-title); line-height: var(--lh-xl); }
+.upinfo p { margin-top: 4px; max-width: 760px; color: var(--text-3); } .upinfo b { color: var(--text); font-weight: 500; font-family: var(--font-title); } .upinfo b + b, .upinfo b:nth-of-type(2) { margin-left: 16px; } .upinfo p span { margin-left: 16px; }
+.upact { display: flex; flex-wrap: wrap; gap: var(--s2); } .search { width: 280px; }

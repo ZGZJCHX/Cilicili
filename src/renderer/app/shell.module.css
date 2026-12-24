@@ -1,0 +1,78 @@
+/* 两层：内容铺满整个窗口（侧栏右边），侧栏、UP 卡、顶栏的胶囊浮在上面 */
+.app { position: relative; height: 100%; background: var(--bg); --main: var(--side);
+  /* 搜索框：宽 --sw，右边离窗口 --sr（窄时让开窗口按钮再隔 16，宽时和内容右边对齐；按没有 UP 卡算，换页不动）。上传胶囊也按它定位 */ --sw: clamp(176px, var(--vw) * .3 - 150px, 340px); --wins: calc(var(--h-md) * 3 + 8px); --sr: max(var(--inset) + var(--wins) + 16px, (var(--vw) - var(--side) + 10px - var(--content)) / 2);
+  /* 页面左右留白：--gutter-l 是全站那根竖轴（logo、标签、第一列）。宽窗口居中；右边至少留 72（连滚动条），浮动按钮离最后一列 10 */ --gutter-l: max(var(--gutter), min((var(--vw) - var(--main) - 10px - var(--content)) / 2, var(--vw) - var(--main) - var(--content) - 72px)); --gutter-r: max(62px, var(--vw) - var(--main) - 10px - var(--gutter-l) - var(--content)); }
+.app[data-rail] { --main: calc(var(--side) + var(--rail)); }
+.main { position: absolute; inset: 0; left: var(--main); overflow: hidden; } .view { position: absolute; inset: 0; } .main .view { --page-top: var(--topbar); } .view[data-page='web'] { top: var(--topbar); } .crash { padding: calc(var(--page-top, 0px) + 28px) var(--gutter); }
+
+/* 封面颜色，见 Ambient.tsx：只有播放窗口的背景和侧栏“正在播放”小卡 */
+.glow { position: absolute; z-index: -1; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; } .glow canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--t-slow); } .glow[data-part='window'] canvas[data-on] { opacity: calc(var(--glow) * .55); } .now[data-playing] .glow canvas[data-on] { opacity: var(--glow); }
+/* 侧栏和 UP 卡是无色玻璃：顶上受光、中间沉下去、底边一点反光；边由 --rim 画，只有上沿亮。底下没有内容经过，不需要模糊 */
+.side::before, .rail::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(160% 260px at 50% -40px, #ffffff1a, transparent), radial-gradient(160% 200px at 50% calc(100% + 60px), #ffffff12, transparent); } :global([data-theme='light']) :is(.side, .rail)::before { background: radial-gradient(160% 260px at 50% -40px, #ffffffd9, transparent), radial-gradient(160% 200px at 50% calc(100% + 60px), #ffffff80, transparent); }
+
+/* 侧栏：外圆角 24，内缩 8，选中块圆角 16；窗口矮时块变小、内缩变大，圆角跟着减（--pick 边长、--pick-r 圆角、--pick-gap 多缩进去的量），上下两组始终一样大 */
+.side { position: absolute; z-index: 30; left: var(--inset); top: var(--inset); bottom: var(--inset); width: 72px; display: flex; flex-direction: column; align-items: center; padding: 8px; isolation: isolate; anchor-scope: --nav; -webkit-app-region: no-drag; }
+.side > * { --pick: 56px; --pick-r: calc(var(--r-lg) - 8px); --pick-gap: 0px; }
+.side button { color: var(--text-2); transition: color var(--t-fast); } .side button:hover { color: var(--text); }
+.item > svg, .foot button > svg { transition: scale var(--t-spring) var(--spring); } .item:active > svg, .foot button:active > svg { scale: .9; transition: none; }
+.item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 2px; width: var(--pick); height: var(--pick); margin-bottom: 6px; border-radius: var(--pick-r); font: 500 var(--fs-xs) var(--font-title); line-height: 1; }
+.side [aria-current] { anchor-name: --nav; color: var(--on-tint) !important; }
+/* 选中块在各项之间滑动：正方形，离侧栏左右和上边都是 8，圆角 24－8 同心。消息打开时照样是浓粉 */
+.sel { position: absolute; z-index: -1; position-anchor: --nav; left: anchor(left); right: anchor(right); top: anchor(top); bottom: anchor(bottom); border-radius: var(--pick-r); background: var(--tint-strong); box-shadow: var(--tint-strong-rim); transition: top var(--t-glide) var(--glide), bottom var(--t-trail) var(--glide), left var(--t-glide) var(--glide), right var(--t-glide) var(--glide); }
+/* 改窗口大小时直接就位：不然 bottom 会慢半拍，块被拉长 */ :global(html[data-resizing]) .sel { transition: none; }
+.badge { position: absolute; top: 5px; left: calc(50% + 7px); } .foot .badge { top: 5px; left: calc(50% + 2px); }
+/* 粉底上的未读数反过来：白底粉字 */ .foot [aria-expanded='true'] .badge > * { background: #fff; color: var(--accent-fill); }
+.foot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 2px; } .foot button { position: relative; display: grid; place-items: center; width: var(--pick); height: var(--pick); border-radius: var(--pick-r); } .foot button:hover, .item:not([aria-current]):hover { background: var(--hover); } .foot [aria-expanded='true'] { color: var(--on-tint) !important; background: var(--tint-strong) !important; box-shadow: var(--tint-strong-rim); } .foot button:last-of-type { margin-bottom: var(--pick-gap); }
+/* 未登录：图标加字，平时就有一块浅底，看得出是按钮 */
+.foot .login { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 56px; height: 56px; margin-bottom: 4px; background: var(--fill); box-shadow: var(--fill-rim); color: var(--text); font: 500 var(--fs-xs) var(--font-title); line-height: 1; } .foot .login:hover { background: var(--fill-hover); }
+/* 正在播放：底座浸在封面的颜色里，暂停后退成无色 */
+.now { position: relative; isolation: isolate; margin-top: auto; display: grid; justify-items: center; width: 56px; padding: 6px 6px 0; border-radius: var(--r-in); background: var(--fill); box-shadow: var(--fill-rim); } .now .nowbtn { color: var(--text); }
+.nowcover { width: 44px; height: 44px; border-radius: var(--r-md); overflow: hidden; transition: opacity var(--t-fast); } .now:not([data-playing]) .nowcover:not(:hover) { opacity: .7; } .nowbtn { display: grid; place-items: center; width: 44px; height: 30px; border-radius: var(--r-md); } .nowbtn:active { scale: .92; } .now + .foot { margin-top: 12px; }
+
+/* 侧栏有六项，窗口矮时先收紧，再收掉正在播放的封面 */
+.side { container: side / size; }
+@container side (height < 780px) { .side > * { --pick: 48px; --pick-r: var(--r-md); --pick-gap: 4px; } .item:first-of-type { margin-top: 4px; } .item { margin-bottom: 2px; gap: 2px; } .foot { gap: 0; } .foot .badge { top: 2px; } .foot .login { height: 48px; } }
+@container side (height < 660px) { .side > * { --pick: 44px; --pick-r: calc(var(--r-lg) - 14px); --pick-gap: 6px; } .item:first-of-type { margin-top: 6px; } .item { gap: 1px; } .item > svg { width: 24px; height: 24px; } .foot .login { height: 44px; gap: 2px; } .nowcover { display: none; } .now { padding-top: 0; } .now + .foot { margin-top: 4px; } }
+
+/* 动态页 UP 卡：从侧栏后面滑出，离开时往左收进去（不渐隐） */
+.railclip { position: absolute; z-index: 20; left: calc(var(--side) - var(--inset)); top: 0; bottom: 0; width: 300px; overflow: hidden; pointer-events: none; }
+.rail { position: absolute; left: var(--inset); top: var(--inset); bottom: var(--inset); width: 260px; display: flex; flex-direction: column; padding: 8px; isolation: isolate; pointer-events: auto; visibility: hidden; -webkit-app-region: no-drag; }
+.ups { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; border-radius: calc(var(--r-lg) - 8px); } .ups::-webkit-scrollbar { display: none; }
+.up { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 50px; margin-bottom: 2px; padding: 0 12px; border-radius: calc(var(--r-lg) - 8px); font-size: var(--fs-md); } .up:hover { background: var(--hover); } .up[aria-current] { color: var(--on-tint); background: var(--tint-strong); box-shadow: var(--tint-strong-rim); } .up > span { min-width: 0; } .up i { position: absolute; left: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.all { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--fill); box-shadow: var(--fill-rim); flex: none; } .manage { color: var(--text-2); }
+
+/* 顶栏没有底板也没有框：左边直接放 logo（左边线和内容第一列对齐）和页面自己的标签，右边搜索框；整条仍可拖动窗口 */
+.top { position: absolute; z-index: 10; inset: 0 0 auto; height: var(--topbar); display: flex; align-items: flex-start; gap: 12px; -webkit-app-region: drag; padding: var(--inset) var(--sr) 0 calc(var(--main) + var(--gutter-l)); }
+/* 滚动边缘：内容越靠近窗口顶越糊越淡，胶囊之间的小字化开，封面仍看得出形状。整个窗口只有这一条实时模糊的宽带。
+   右上角给三个窗口按钮再压一层，亮封面滚到下面也看得清 */
+.edge { position: absolute; z-index: -1; left: var(--main); right: 0; top: 0; height: 104px; pointer-events: none; background: radial-gradient(300px 120px at 100% 0, var(--bg) 35%, transparent), var(--edge); backdrop-filter: var(--blur-edge);
+  /* 搜索框的位置挖空（两头圆、中间方）：玻璃直接折射清晰的封面，不是再糊一遍 */
+  --r: calc(var(--cap) / 2); --hole: radial-gradient(circle closest-side, #000 calc(100% - 1px), transparent);
+  mask: linear-gradient(180deg, #000 56%, transparent), linear-gradient(#000, #000) right calc(var(--sr) + var(--r)) top var(--inset) / calc(var(--sw) - var(--cap)) var(--cap) no-repeat, var(--hole) right var(--sr) top var(--inset) / var(--cap) var(--cap) no-repeat, var(--hole) right calc(var(--sr) + var(--sw) - var(--cap)) top var(--inset) / var(--cap) var(--cap) no-repeat;
+  mask-composite: subtract, add, add, add; }
+:global(html[data-idle]) .edge { backdrop-filter: none; } @media (prefers-reduced-transparency: reduce) { .edge { height: var(--topbar); background: var(--bg); backdrop-filter: none; mask: none; } }
+.top button, .top label, .top input, .search, .brand { -webkit-app-region: no-drag; }
+.lead { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; } /* 返回钮挂在 logo 左边的空白里，出现时 logo 不挪。离 logo 12，窄窗时 8（那时左边离侧栏 10） */ .back { position: absolute; right: calc(100% + clamp(8px, var(--gutter-l) - 44px, 12px)); top: 6px; display: grid; place-items: center; width: var(--h-md); height: var(--h-md); } .back button { color: var(--text); }
+/* logo 和标签没有底板，白封面滚到下面会看不清：垫一片四边化开的底色，页面在顶上时看不出来 */
+.lead::before { content: ''; position: absolute; z-index: -1; inset: -14px -64px -20px -40px; background: var(--bg); opacity: .84; pointer-events: none; mask: linear-gradient(90deg, transparent, #000 40px calc(100% - 64px), transparent), linear-gradient(#000 74%, transparent); mask-composite: intersect; }
+.brand { display: flex; align-items: center; min-width: 0; height: var(--cap); } .logo { flex: none; display: grid; place-items: center; height: 100%; } .htabs { margin-left: 24px; }
+.brand .htabs { --bubble: var(--sel); --bubble-rim: var(--sel-rim); --bubble-ink: var(--text); background: none; padding: 0; flex: 0 1 auto; } .htabs > button { height: 36px; padding: 0 clamp(11px, var(--vw) * .03 - 22px, 17px); font-size: var(--fs-card); }
+.search { margin-left: auto; flex: none; width: var(--sw); }
+
+.panelclip { position: absolute; z-index: 25; left: calc(var(--side) - var(--inset)); top: 0; bottom: 0; right: 0; overflow: hidden; pointer-events: none; } .panel { --gutter-l: var(--gutter); --gutter-r: var(--gutter); --blur-float: var(--blur-panel); isolation: isolate; position: absolute; left: var(--inset); top: var(--inset); bottom: var(--inset); width: min(440px, calc(var(--vw) - var(--side) - var(--inset))); overflow: hidden; border-radius: var(--r-lg); visibility: hidden; pointer-events: auto; -webkit-app-region: no-drag; } .panelscrim { position: absolute; z-index: 24; inset: 0; -webkit-app-region: no-drag; }
+/* 播放窗口 */
+/* 底下有封面颜色，所以里面的底都用半透明薄片，次要字提亮 */
+.pwin { --surface: #ffffff0d; --surface-2: #ffffff17; --surface-3: #ffffff26; --text-2: #cfd3d9; --text-3: #c0c6cd; position: relative; isolation: isolate; height: 100%; background: var(--bg); } :global([data-theme='light']) .pwin { --surface: #0000000a; --surface-2: #0000000f; --surface-3: #0000001a; --text-2: #4a4f55; --text-3: #555a61; }
+ .pbar { position: absolute; z-index: 10; inset: 0 0 auto; height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 calc(var(--h-sm) * 3 + 8px + 12px + 16px) 0 20px; font: 500 var(--fs-md) var(--font-title); color: var(--text-2); -webkit-app-region: drag; } .pbar button { -webkit-app-region: no-drag; } .pmain { position: absolute; inset: 48px 0 0; overflow: hidden; }
+:global(html[data-player-fill]) .pbar { display: none; } :global(html[data-player-fill]) .pmain { top: 0; }
+
+/* 窗口按钮：按钮铺到窗口顶边和右边（甩到角落也点得中），看得见的是里面直径 --d 的圆，圆心和搜索框同一条中线，右边离窗口 --x。
+   在弹窗遮罩和看图之上，菜单之下 */
+.wins { --d: var(--h-md); --x: var(--inset); --y: calc(var(--inset) + (var(--cap) - var(--h-md)) / 2); --close: #d6453a; position: fixed; z-index: 860; top: 0; right: 0; display: flex; color: var(--text); -webkit-app-region: no-drag; } .wins[data-small] { --d: var(--h-sm); --x: 12px; --y: 10px; }
+.wins button { position: relative; width: calc(var(--d) + 4px); height: calc(var(--y) + var(--d) + 4px); cursor: default; } .wins [data-close] { width: calc(var(--d) + 2px + var(--x)); }
+.wins button > * { position: absolute; left: 2px; top: var(--y); display: grid; place-items: center; width: var(--d); height: var(--d); border-radius: 50%; pointer-events: none; transition: opacity var(--t-fast), color var(--t-fast), scale var(--t-spring) var(--spring); } .wins button:active > * { scale: .9; transition: none; }
+.wdisc { opacity: 0; } .wins button:hover > .wdisc { opacity: 1; } .wins [data-close] > .wdisc { background: var(--close); backdrop-filter: none; box-shadow: none; } .wins [data-close]:hover > span { color: #fff; } .wins [data-close]:active > .wdisc { filter: brightness(.86); }
+.wins[data-blur]:not(:hover) span { opacity: .45; }
+/* 画面铺满窗口时跟着控制条一起出现、一起隐去；看图和画面都是黑底，图标固定白色 */
+:global(html[data-player-fill]) .wins { opacity: 0; transition: opacity var(--t-mid); } :global(html[data-player-fill]:has([data-shown])) .wins, :global(html[data-player-fill]) .wins:hover { opacity: 1; }
+:is(:global(html[data-player-fill]), :global(html:has(body > [aria-label='看图']))) .wins { color: #fff; } :is(:global(html[data-player-fill]), :global(html:has(body > [aria-label='看图']))) .wins button:not([data-close]) > .wdisc { background: #ffffff24; backdrop-filter: none; box-shadow: none; }

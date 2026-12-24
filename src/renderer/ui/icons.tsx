@@ -1,0 +1,5 @@
+/** 封面和卡片上的小图标：原版客户端的圆角方框造型。按 16px 原生网格画，100% 缩放下线条落在像素上 */
+const Box = ({ size, children }: { size: number; children: React.ReactNode }) => <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x=".875" y="1.875" width="14.25" height="12.25" rx="4" />{children}</svg>
+export const PlayBoxIcon = ({ size = 16 }: { size?: number }) => <Box size={size}><path d="M6.500 5.600v4.800L10.600 8z" fill="currentColor" strokeWidth="1" /></Box>
+export const DmBoxIcon = ({ size = 16 }: { size?: number }) => <Box size={size}><path d="M4.500 6.500h.5M7.500 6.500h4M4.500 9.500h.5M7.500 9.500h4" /></Box>
+export const UpIcon = () => <svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x=".625" y="1.125" width="14.75" height="11.75" rx="3" /><path d="M4 4.500v3.400a1.500 1.500 0 0 0 3 0V4.500M9.500 9.500v-5h1.400a1.550 1.550 0 0 1 0 3.100H9.500" /></svg>

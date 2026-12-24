@@ -1,0 +1,78 @@
+/* 设计变量：B 站定主题，苹果定长相（docs/UI-语言.md）。组件只用这里的变量，不写死颜色。 */
+:root {
+  /* 正文雅黑 400；标题、标签、按钮、数字用鸿蒙中粗 500（原版标题就是它，见 harmony.css）。只有这两档 */
+  --font: 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  --font-title: 'Harmony', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  --font-num: var(--font-title);
+  /* 字号/行高：12/18 角标 / 13/20 次要 / 14/22 正文 / 15/22 卡片标题 / 16/24 标签与分组标题 / 18/26 弹窗标题 / 24/32 页面名 / 32/38 主要数字 */
+  --fs-mini: 11px; --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-card: 15px; --fs-lead: 16px; --fs-lg: 18px; --fs-xl: 24px; --fs-num: 32px;
+  --lh-mini: 14px; --lh-xs: 18px; --lh-sm: 20px; --lh-md: 22px; --lh-card: 22px; --lh-lead: 24px; --lh-lg: 26px; --lh-xl: 32px; --lh-num: 38px;
+  /* 成段的字：动态、评论 1.7，专栏 1.85 */ --lh-read: 1.7; --lh-article: 1.85;
+  /* 字间距：中文方块字自带边距，一律 0（苹果的字距表只针对 SF 字体）；24 以上的大字和数字略收紧 */ --ls-tight: -.01em;
+  --r-xs: 6px; --r-in: 18px; --r-md: 12px; --r-lg: 24px; --r-full: 999px;
+  /* 圆角只有四档，每档差 6，嵌套时外圆角 = 内圆角 + 6：浮着的玻璃 24，里面的选中块、大封面、卡片 18，小封面和里层小块 12，角标 6；按钮、标签、单行输入是胶囊。高 48 的胶囊圆角正好也是 24 */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  /* 控件高度三档：小 28、标准 36、主标签 40；外壳的搜索框 48 */ --h-sm: 28px; --h-md: 36px; --h-lg: 40px;
+  --ease: cubic-bezier(.2, .8, .2, 1); --spring: linear(0, .16 8%, .5 20%, .8 32%, .96 44%, 1.02 56%, 1.018 68%, 1.004 84%, 1); 
+  /* 时长：离场 90、变色 120、移动和淡入 220、弹簧（按下回弹、菜单、弹窗、开关）260、环境色 500 */ --t-out: 90ms; --t-fast: 120ms; --t-mid: 220ms; --t-spring: 260ms; --t-slow: 500ms;
+  /* 滑动的选中块：靠前的一边先到，靠后的一边慢 80ms */
+  --glide: linear(0, .055, .182, .337, .491, .629, .745, .836, .904, .952, .984, 1.004, 1.015, 1.019, 1.02, 1.018, 1.015, 1.012, 1.009, 1.007, 1.004, 1.003, 1.002, 1.001, 1); --t-glide: 380ms; --t-trail: 460ms;
+  /* 悬浮层：离窗口边 --inset；搜索框高 48，中线 38。--topbar 是给内容让出的高度，内容本身铺到窗口顶。
+     侧栏连同两侧缝隙占 --side，UP 卡再占 --rail */
+  --inset: 14px; --cap: 48px; --topbar: 75px; --side: 100px; --rail: 274px; --gutter: 40px; --content: 1700px;
+  /* 界面缩放用的是 html 的 zoom，100vw、100vh 不会跟着缩；算窗口宽高一律用 --vw、--vh（--zoom 由 app/App.tsx 设） */ --zoom: 1; --vw: calc(100vw / var(--zoom)); --vh: calc(100vh / var(--zoom));
+  --accent-fill: #cf3a6f; --accent-fill-hover: #d6336c; --accent-fill-press: #b92f5f; --knob-rim: inset 0 1px 1px -.5px #fff, inset 0 0 0 .5px #ffffff59, 0 2px 8px #0006; /* 白字下面的粉；#fb7299 只画图标、短线、进度 */
+}
+:root, [data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #111214; --bg-side: #111214; --surface: #1a1b1e; --surface-2: #27282b; --surface-3: #35363a; --pop: #26282c;
+  --line: #ffffff14; --line-strong: #ffffff24;
+  --text: #f5f6f8; --text-2: #c6cad0; --text-3: #a4aab2;
+  --accent: #fb7299; --accent-hover: #ff85a8; --accent-text: #ff8fb0; --on-accent: #fff; --accent-soft: #fb729926; --hot: #ff8a4c; --hot-soft: #ff8a4c1f;
+  --link: #58b1d4; --ok: #51b978; --warn: #e8a13a; --bad: #f4685c; --bad-soft: #f4685c22; --bad-text: #ff9d94; --bad-on: #111214;
+  --hover: #ffffff0d; --press: #ffffff17; --skeleton: #ffffff0f; --scrim: #00000059;
+  /* 玻璃三种，再加一种实色。
+     dock（class glass）侧栏、UP 卡：无色，不做实时模糊；
+     clear（class clear）顶栏胶囊、浮动按钮：薄，内容从下面穿过，边缘折射由 ui/glass.tsx 给；
+     float（class float）菜单、弹窗、消息、提示：厚，要读长文字；
+     rest 让路时、减少透明度时，以及视频上的面板。
+     模糊之前先压窄明暗（contrast）再调亮度：压在白封面上不刺眼，压在黑底上也看得见玻璃 */
+  --mat-dock: linear-gradient(180deg, #ffffff12, #ffffff08), #1d1f22; --mat-clear: linear-gradient(180deg, #ffffff14, #ffffff05), #1517194d; --mat-float: linear-gradient(180deg, #ffffff12, #ffffff06), #181a1d80; --mat-rest: #2b2d31;
+  --blur-clear: blur(3px) saturate(2.1) contrast(.55) brightness(.5); --blur-float: blur(20px) saturate(2.1) contrast(.5) brightness(.44); --blur-panel: blur(64px) saturate(1.7) contrast(.4) brightness(.3); --blur-edge: blur(7px) saturate(1.3); --edge: linear-gradient(180deg, #11121499, #11121470 50%, #11121400); --mat-inspector: linear-gradient(180deg, #ffffff14, #ffffff0a); --glow: .66;
+  /* 玻璃边：光从正上方来，只有上沿一线亮，沿圆角自然淡掉；其余是几乎看不见的细线。不要再叠左右下的亮边，也不要在同一块玻璃上画两遍 */
+  --rim: inset 0 1px 1px -.5px #ffffff61, inset 0 0 0 .5px #ffffff1a;
+  --rim-lg: inset 0 1px 1px -.5px #ffffff52, inset 0 0 0 .5px #ffffff17;
+  /* 浓粉 tint-strong（配 --on-tint）：侧栏当前项、打开着的消息、选中的 UP、播放窗的“评论”标签、自己发的消息；tint-fill 给主按钮和开关；tint 是淡粉，给直播间里自己的发言 */
+  /* 选中：无色玻璃。列表行、二级标签、分段、勾选、正在播放的选集都用它 */
+  --sel: linear-gradient(180deg, #ffffff2e, #ffffff1c); --sel-rim: inset 0 1px 1px -.5px #ffffff40, inset 0 0 0 .5px #ffffff14;
+  --tint: linear-gradient(180deg, #ff8fb038, #fb729926); --tint-rim: inset 0 1px 1px -.5px #ffd0df59, inset 0 0 0 .5px #ff9dba26;
+  --tint-strong: linear-gradient(180deg, #e35f8dbd, #c93368bd); --tint-strong-rim: inset 0 1px 1px -.5px #ffe0ea80, inset 0 0 0 .5px #ffb9cf2e, 0 3px 14px #fb729938; --on-tint: #fff;
+  --tint-fill: linear-gradient(180deg, #ffffff29, #ffffff00 36%), #cf3a6f; --tint-fill-rim: inset 0 1px 1px -.5px #ffe0ea80, inset 0 0 0 .5px #ffb9cf2e, 0 3px 12px #cf3a6f40; --tint-bad: linear-gradient(180deg, #ff8d8257, #f4685c33);
+  --fill: linear-gradient(180deg, #ffffff1c, #ffffff12); --fill-hover: linear-gradient(180deg, #ffffff2b, #ffffff1f); --fill-rim: inset 0 1px 1px -.5px #ffffff2e, inset 0 0 0 .5px #ffffff0f;
+  /* 视频卡悬停的底板（ui/tilt.ts）：--plate 是取到封面颜色之前的无色底 */
+  --plate: #303236; --plate-rim: inset 0 1px 1px -.5px #ffffff4d, inset 0 0 0 .5px #ffffff17, 0 6px 18px #00000047; --plate-text-2: #dde0e4; --plate-text-3: #d0d5da; --plate-hot: #ffcdae; --plate-link: #9bd8ee; --plate-accent: #ffb3c9;
+  --track: #ffffff14; --thumb: linear-gradient(180deg, #ffffff42, #ffffff26); --thumb-rim: inset 0 1px 1px -.5px #ffffff59, inset 0 0 0 .5px #ffffff17, 0 2px 8px #00000047;
+  --glass-line: transparent; --glass-shadow: var(--rim), 0 10px 34px #00000052; --clear-shadow: var(--rim), 0 6px 22px #0000004d;
+  --shadow: var(--rim), 0 22px 60px #0000008c, 0 2px 8px #00000040;
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #ffffff; --bg-side: #ffffff; --surface: #f6f7f8; --surface-2: #eef0f2; --surface-3: #e0e3e6; --pop: #ffffff;
+  --line: #0000000f; --line-strong: #0000001f;
+  --text: #18191c; --text-2: #61666d; --text-3: #686e75;
+  --accent: #fb7299; --accent-hover: #f25d8e; --accent-text: #c9366b; --on-accent: #fff; --accent-soft: #fb72991f; --hot: #a8470f; --hot-soft: #ff8a4c24;
+  --link: #0083b0; --ok: #2a9d54; --warn: #b86e00; --bad: #d6453a; --bad-soft: #d6453a14; --bad-text: #b3352b; --bad-on: #fff;
+  --hover: #00000009; --press: #00000012; --skeleton: #0000000d; --scrim: #0000004d;
+  --mat-dock: linear-gradient(180deg, #ffffff, #ffffff80), #f3f4f6; --mat-clear: linear-gradient(180deg, #ffffffa6, #ffffff59), #f7f8fa8c; --mat-float: linear-gradient(180deg, #ffffff99, #ffffff59), #f7f8fa80; --mat-rest: #f8f9fa;
+  --blur-clear: blur(5px) saturate(1.9) contrast(.46) brightness(1.4); --blur-float: blur(20px) saturate(2) contrast(.36) brightness(1.32); --blur-panel: blur(64px) saturate(1.7) contrast(.3) brightness(1.4); --blur-edge: blur(7px) saturate(1.3); --edge: linear-gradient(180deg, #ffffffb3, #ffffff80 50%, #ffffff00); --mat-inspector: linear-gradient(180deg, #ffffffb3, #ffffff80); --glow: .5;
+  --rim: inset 0 1px 1px -.5px #ffffff, inset 0 0 0 .5px #0000001a, 0 0 0 .5px #0000000f; --rim-lg: var(--rim);
+  --sel: linear-gradient(180deg, #0000000d, #00000017); --sel-rim: inset 0 1px 1px -.5px #ffffffb3, inset 0 0 0 .5px #00000014;
+  --tint: linear-gradient(180deg, #fb729924, #fb72991c); --tint-rim: inset 0 1px 1px -.5px #ffffffb3, inset 0 0 0 .5px #e8558429;
+  --tint-strong: linear-gradient(180deg, #cf3a6f, #c0306a); --tint-strong-rim: inset 0 1px 1px -.5px #ffffff80, inset 0 0 0 .5px #a8285833, 0 2px 8px #cf3a6f40; --on-tint: #fff;
+  --tint-fill: linear-gradient(180deg, #ffffff29, #ffffff00 36%), #cf3a6f; --tint-fill-rim: inset 0 1px 1px -.5px #ffffff99, inset 0 0 0 .5px #a8285833, 0 2px 8px #cf3a6f33; --tint-bad: linear-gradient(180deg, #d6453a1f, #d6453a2e);
+  --fill: linear-gradient(180deg, #0000000a, #00000012); --fill-hover: linear-gradient(180deg, #00000012, #0000001c); --fill-rim: inset 0 1px 1px -.5px #ffffffb3, inset 0 0 0 .5px #0000000f;
+  --plate: #eceef1; --plate-rim: inset 0 1px 1px -.5px #ffffff, inset 0 0 0 .5px #00000017, 0 6px 18px #0000001f; --plate-text-2: #4a4f55; --plate-text-3: #555a61; --plate-hot: #8a3a08; --plate-link: #005f82; --plate-accent: #a01f4c;
+  --track: #0000000f; --thumb: linear-gradient(180deg, #ffffff, #fffffff2); --thumb-rim: inset 0 0 0 .5px #0000000f, 0 2px 8px #00000026, 0 0 1px #0003;
+  --glass-line: transparent; --glass-shadow: var(--rim), 0 10px 30px #0000001f; --clear-shadow: var(--rim), 0 1px 3px #00000014, 0 6px 20px #00000026;
+  --shadow: var(--rim), 0 22px 56px #00000038, 0 2px 8px #0000001a;
+}
