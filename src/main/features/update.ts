@@ -93,7 +93,7 @@ export default {
       if (getSettings().autoUpdate && found && !ready && !failed && installed() && !busy()) await run(() => fetchNew(false))
     }
     setTimeout(tick, 31e3)
-    setInterval(tick, 10 * 60e3).unref()
+    setInterval(tick, 30e3).unref() // 查不查由 due() 管；勤看一眼，是为了让路或播放一结束就接着下载
     let auto = getSettings().autoUpdate
     onSettings((s) => {
       if (s.autoUpdate === auto) return
