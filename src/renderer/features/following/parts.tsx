@@ -37,20 +37,22 @@ function guess(raw: any, w: number): number {
   const media = d?.major?.archive ? 126 : pics === 1 ? w * .6 : pics ? Math.ceil(Math.min(9, pics) / 3) * (w / 3) : 0
   return 120 + lines * 24 + media + (raw.orig ? guess(raw.orig, w - 30) : 0)
 }
-export function useWidth() {
+/** again 变了就当场重量一次，不等 ResizeObserver，免得先画出一帧旧的分列 */
+export function useWidth(again?: unknown) {
   const ref = useRef<HTMLDivElement>(null), [w, set] = useState(0)
   useLayoutEffect(() => {
     const f = () => { const x = ref.current?.clientWidth; if (x) set(x) }
     f(); const ro = new ResizeObserver(f); ro.observe(ref.current!)
     return () => ro.disconnect()
   }, [])
+  useLayoutEffect(() => { const x = ref.current?.clientWidth; if (x) set(x) }, [again])
   return [ref, w] as const
 }
-const GAP = 16, TWO = 900
-/** 动态瀑布流。卡片分到哪一列后就不再换列，最多两列（再多读不出先后），加载更多时已有内容不会跳 */
+const GAP = 16, TWO = 900, THREE = 1400
+/** 动态瀑布流。卡片分到哪一列后就不再换列，整页宽时三列，让出阅读栏后两列或一列，加载更多时已有内容不会跳 */
 export function Masonry({ items, loading, onRemoved }: { items: any[]; loading?: boolean; onRemoved?(id: string): void }) {
-  const [ref, width] = useWidth()
-  const cols = width >= TWO ? 2 : 1, w = cols === 2 ? (width - GAP) / 2 : Math.min(680, width), selected = useContext(SelCtx)
+  const selected = useContext(SelCtx), [ref, width] = useWidth(selected)
+  const cols = width >= THREE ? 3 : width >= TWO ? 2 : 1, w = Math.min(680, (width - GAP * (cols - 1)) / cols)
   const memo = useRef({ cols: 0, col: new Map<string, number>(), h: new Map<string, number>() })
   const [ro] = useState(() => new ResizeObserver((es) => { for (const e of es) { const id = (e.target as HTMLElement).dataset.id; if (id && e.contentRect.height) memo.current.h.set(id, e.contentRect.height) } }))
   useLayoutEffect(() => { ref.current?.querySelectorAll('[data-id]').forEach((n) => ro.observe(n)); return () => ro.disconnect() }, [items, cols])

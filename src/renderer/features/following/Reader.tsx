@@ -1,16 +1,15 @@
-/** 动态页的“流＋阅读栏”。容器够宽时点开的动态在右栏看全文、大图和评论；窄时照原来的方式打开详情页。 */
+/** 动态页的“流＋阅读栏”。平时整页都是流；容器够宽时点开一条，右边才让出一栏看全文、大图和评论；窄时照原来的方式打开详情页。 */
 import { cssZoom } from '@/lib/settings'
-import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Comments } from '@/features/comments/Comments'
 import { DynamicCard, OPUS_FEATURES } from '@/features/dynamic/DynamicCard'
 import { authorOf, isGone } from '@/features/dynamic/model'
 import { OpenCtx } from '@/features/dynamic/store'
 import { A, api } from '@/lib/api'
-import { nav, usePanel } from '@/lib/nav'
-import { usePins } from '@/lib/pins'
-import { Avatar, ErrorState, Page, Skeleton } from '@/ui'
-import { usePortal } from './data'
+import { usePanel } from '@/lib/nav'
+import { ErrorState, Page, Skeleton, useScroller } from '@/ui'
 import { useWidth } from './parts'
 import s from './following.module.css'
 
@@ -30,7 +29,7 @@ export function Split({ on, scope, children }: { on: boolean; scope: string; chi
   const deeper = useCallback((item: any, _: string, comments?: boolean) => setSel((p) => p && { ...p, path: [...p.path, item], comments: comments ? p.comments + 1 : 0 }), [])
   const back = () => setSel((p) => p && (p.path.length > 1 ? { ...p, path: p.path.slice(0, -1), comments: 0 } : null))
   const close = () => {
-    setSel(null)
+    flushSync(() => setSel(null)) // 收起后重新分列，卡片可能换了节点，等换完再还焦点
     if (sel) box.current?.querySelector<HTMLElement>(`[data-id="${sel.from}"] [data-open]`)?.focus({ preventScroll: true })
   }
   // Esc 只退一层：上面有菜单、弹窗、看图或正在打字时不管
@@ -45,12 +44,28 @@ export function Split({ on, scope, children }: { on: boolean; scope: string; chi
     return () => removeEventListener('keydown', k, true)
   }, [!!sel])
 
+  // 阅读栏出现、收起会让流变窄变宽、重新分列：把点开的那张卡按在原来的高度上
+  const last = useRef({ id: '', shown: false, scope }), scroller = useScroller(), shown = !!sel
+  if (sel) last.current.id = sel.from
+  const card = () => box.current?.querySelector(`[data-id="${last.current.id}"]`)
+  const y = last.current.shown === shown || last.current.scope !== scope ? undefined : card()?.getBoundingClientRect().top
+  useLayoutEffect(() => {
+    last.current.shown = shown; last.current.scope = scope
+    const e = box.current, page = scroller.current
+    if (!e || !page || y === undefined) return
+    const fix = () => { const c = card(); if (c) page.scrollTop += (c.getBoundingClientRect().top - y) / cssZoom() }
+    const ro = new ResizeObserver(fix), stop = () => ro.disconnect(), on = ['wheel', 'pointerdown', 'keydown'] as const
+    fix(); ro.observe(e.querySelector('[data-flow]')!)
+    const t = setTimeout(stop, 400)
+    // 晚一步再听：收起它的那次 Esc 还在派发，不能算用户又动了
+    const wait = setTimeout(() => on.forEach((n) => addEventListener(n, stop, { passive: true })))
+    return () => { stop(); clearTimeout(t); clearTimeout(wait); on.forEach((n) => removeEventListener(n, stop)) }
+  }, [shown, scope])
+
   const top = sel?.path[sel.path.length - 1]
-  return <div ref={box} className={s.split} data-wide={wide || undefined}>
-    <OpenCtx value={wide ? open : null}><SelCtx value={sel?.from ?? ''}><div className={s.flow}>{children}</div></SelCtx></OpenCtx>
-    {wide && <aside className={s.reader} aria-label={top ? '动态详情' : '正在直播和常看的 UP'}>
-      {sel && top ? <OpenCtx value={deeper}><Reading key={sel.path.length + top.id_str} raw={top} comments={sel.comments} onClose={close} onBack={sel.path.length > 1 ? back : undefined} /></OpenCtx> : <Side />}
-    </aside>}
+  return <div ref={box} className={s.split} data-open={shown || undefined}>
+    <OpenCtx value={wide ? open : null}><SelCtx value={sel?.from ?? ''}><div data-flow="" className={s.flow}>{children}</div></SelCtx></OpenCtx>
+    {sel && top && <aside className={s.reader} aria-label="动态详情"><OpenCtx value={deeper}><Reading key={sel.path.length + top.id_str} raw={top} comments={sel.comments} onClose={close} onBack={sel.path.length > 1 ? back : undefined} /></OpenCtx></aside>}
   </div>
 }
 
@@ -78,20 +93,4 @@ function Reading({ raw, comments, onClose, onBack }: { raw: any; comments: numbe
         : b?.comment_id_str && <div data-comments="" className={s.readComments}><Comments oid={b.comment_id_str} type={b.comment_type} upMid={a.type === 'AUTHOR_TYPE_PGC' ? undefined : Number(a.mid) || undefined} /></div>}
     </DynamicCard>
   </div></Page>
-}
-
-/** 没选中动态时：正在直播的关注、常看的 UP */
-function Side() {
-  const { data, isPending, error, refetch } = usePortal()
-  const pins = usePins((x) => x.pins)
-  // 固定的 UP 左边那张卡里已经有了，这里只放还没固定的
-  const ups = useMemo(() => data?.ups.filter((u) => !pins.some((p) => p.mid === u.mid)) ?? [], [data, pins])
-  return <div className={s.side}>
-    <h2>正在直播</h2>
-    {isPending ? Array.from({ length: 3 }, (_, i) => <div key={i} className={s.live}><Skeleton w={44} h={44} style={{ borderRadius: '50%' }} /><span><Skeleton w={120} /><Skeleton w={200} h={12} style={{ marginTop: 8 }} /></span></div>)
-      : !data ? <ErrorState small error={error} onRetry={() => void refetch()} />
-        : data.live.length ? data.live.map((l) => <button type="button" key={l.mid} className={s.live} onClick={() => nav.go('room', { id: l.room })}><Avatar src={l.face} size={44} /><span><b className="clamp1">{l.name}</b><small className="clamp1" title={l.title}>{l.title}</small></span></button>)
-          : <p>关注的 UP 现在都没开播。</p>}
-    {ups.length > 0 && <><h2>常看的 UP</h2><div className={s.ups}>{ups.map((u) => <button type="button" key={u.mid} aria-label={u.name + (u.fresh ? '，有新动态' : '')} onClick={() => nav.go('following', { mid: u.mid })}><span className={s.face}><Avatar src={u.face} size={48} />{u.fresh && <i title="有新动态" />}</span><small className="clamp1" title={u.name}>{u.name}</small></button>)}</div></>}
-  </div>
 }

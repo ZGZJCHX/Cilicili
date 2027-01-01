@@ -29,10 +29,13 @@ let quitting = false
 let tray: Tray | null = null
 
 function serveRenderer() {
-  protocol.handle('bili', (req) => {
+  protocol.handle('bili', async (req) => {
     const file = path.normalize(path.join(RENDERER, decodeURIComponent(new URL(req.url).pathname)))
     if (!file.startsWith(RENDERER + path.sep)) return new Response('forbidden', { status: 403 })
-    return net.fetch(pathToFileURL(file).toString())
+    if (path.basename(file) !== 'index.html') return net.fetch(pathToFileURL(file).toString())
+    // 启动画面在脚本之前就要用对颜色和大小，所以主题和缩放直接写进页面
+    const html = await fs.promises.readFile(file, 'utf8'), zoom = Number(getSettings().zoom) || 1
+    return new Response(html.replace('<html ', `<html data-theme="${isDark() ? 'dark' : 'light'}" style="zoom:${zoom};--zoom:${zoom}" `), { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
   })
 }
 
@@ -204,7 +207,7 @@ function registerIpc() {
 
 function createTray() {
   if (QUIET) return
-  const icon = path.join(RENDERER, 'icon.ico')
+  const icon = path.join(RENDERER, 'tray.ico') // 原版托盘的线框小电视
   if (!fs.existsSync(icon)) return
   tray = new Tray(icon)
   tray.setToolTip('哔哩哔哩')

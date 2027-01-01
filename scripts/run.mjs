@@ -12,7 +12,7 @@ const inUse = (p) => new Promise((r) => { const c = net.connect(+p, '127.0.0.1')
 const want = arg('port', '19500')
 if (await inUse(want)) { console.error(`端口 ${want} 已被占用（可能是别的代理，不要去关）。换一个端口再启动`); process.exit(1) }
 // 保护用户的电脑：可提交内存（崩溃与否看它，不看空闲内存）余量不足 5 GB，或已有 8 个测试窗口时排队，最多等约 90 秒
-const headroom = () => { try { return +execFileSync('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory'], { encoding: 'utf8' }) / 2 ** 20 } catch { return os.freemem() / 2 ** 30 } }
+const headroom = () => { try { return +execFileSync('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory'], { encoding: 'utf8', timeout: 5000 }) / 2 ** 20 } catch { return os.freemem() / 2 ** 30 } }
 const alive = () => { let n = 0; const d = path.join(root, '.profiles'); for (const x of fs.existsSync(d) ? fs.readdirSync(d) : []) try { process.kill(+fs.readFileSync(path.join(d, x, 'pid'), 'utf8'), 0); n++ } catch {} return n }
 for (let i = 0; alive() >= 8 || headroom() < 5; i++) {
   if (i === 0) console.log('电脑较忙，排队等待…')

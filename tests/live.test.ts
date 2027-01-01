@@ -2,6 +2,7 @@ import { sampleTest as test } from './_sample'
 import assert from 'node:assert/strict'
 import zlib from 'node:zlib'
 import fs from 'node:fs'
+import { onAirFor } from '../src/renderer/features/live/time'
 import { OP, decodePackets, encodePacket, parseCommand, readProto } from '../src/renderer/features/room/protocol'
 
 const inflate = (ver: number, d: Uint8Array) => new Uint8Array(ver === 3 ? zlib.brotliDecompressSync(d) : zlib.inflateSync(d))
@@ -42,4 +43,8 @@ test('礼物消息', () => {
   const sample = JSON.parse(fs.readFileSync(new URL('../fixtures/live/ws-messages.json', import.meta.url), 'utf8'))
   const g = parseCommand(sample.SEND_GIFT_V2[0])
   assert.deepEqual(g?.type === 'gift' && [g.gift, g.num], ['人气票', 1])
+})
+test('已开播多久', () => {
+  const now = 1_800_000_000_000, ago = (s: number) => onAirFor(now / 1000 - s, now)
+  assert.deepEqual([ago(20), ago(59 * 60), ago(3 * 3600 + 120), ago(95 * 86400), onAirFor(0, now), ago(-30)], ['刚开播', '已播 59 分钟', '已播 3 小时', '已播 95 天', '', '刚开播'])
 })

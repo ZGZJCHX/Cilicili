@@ -24,11 +24,11 @@
 .pick span { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; background: #0008; color: #fff; }
 .pick[aria-checked='true'] span { background: #fff; border-color: #fff; color: #000; }
 
-.bar { position: absolute; z-index: 20; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s2); padding: 8px 16px 8px 20px; border-radius: var(--r-lg); white-space: nowrap; animation: rise var(--t-mid) var(--ease); }
+.bar { position: absolute; z-index: 20; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s2); padding: 6px 12px 6px 20px; border-radius: var(--r-lg); white-space: nowrap; animation: rise var(--t-mid) var(--ease); }
 .bar strong { min-width: 6.5em; font-weight: 500; font-family: var(--font-title); }
 .bar i { width: 1px; height: 18px; background: var(--line-strong); }
 .bar fieldset { display: flex; gap: var(--s2); margin: 0; padding: 0; border: 0; }
-@keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } 24% { opacity: 1; } }
 
 .removable { position: relative; }
 .x { position: absolute; z-index: 2; top: 8px; right: 8px; display: grid; place-items: center; width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-full); background: #000b; color: #fff; opacity: 0; transition: opacity var(--t-fast); }

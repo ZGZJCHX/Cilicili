@@ -8,8 +8,9 @@ import { nav } from '@/lib/nav'
 import { pinsApi, usePins } from '@/lib/pins'
 import { queryClient } from '@/lib/query'
 import type { VideoItem } from '@/lib/types'
+import { useFollowedLive } from '@/features/live/data'
 import { Avatar, Button, Empty, ErrorState, HeaderTabs, LoadMore, Page, SearchInput, Segmented, Skeleton, openMenu, toast, toastError } from '@/ui'
-import { setPrefs, toSeconds, usePortal, usePrefs, useUpFeed, type Tab } from './data'
+import { setPrefs, toSeconds, usePrefs, useUpFeed, type Tab } from './data'
 import { Masonry, Videos } from './parts'
 import { Split } from './Reader'
 import s from './following.module.css'
@@ -19,7 +20,7 @@ interface Card { name: string; face: string; sign: string; fans: number; videos:
 export function Up({ mid, tab: asked }: { mid: number; tab?: Tab }) {
   const saved = usePrefs((x) => x.upTab), tab = asked ?? saved
   const pinned = usePins((x) => x.pins.find((p) => p.mid === mid))
-  const live = usePortal().data?.live.find((l) => l.mid === mid)
+  const live = useFollowedLive().data?.find((l) => l.uid === mid)
   const page = useRef<HTMLDivElement>(null)
   const key = ['following', 'card', mid]
   const card = useQuery({
@@ -49,7 +50,7 @@ export function Up({ mid, tab: asked }: { mid: number; tab?: Tab }) {
         <p className="clamp1">{c ? <><b className="num">{count(c.fans)}</b> 粉丝<b className="num">{count(c.videos)}</b> 个视频{c.sign && <span title={c.sign}>{c.sign}</span>}</> : card.isPending ? <Skeleton w={220} /> : null}</p>
       </div>
       <div className={s.upact}>
-        {live && <Button icon={<Radio size={16} />} onClick={() => nav.go('room', { id: live.room })}>正在直播</Button>}
+        {live && <Button icon={<Radio size={16} />} onClick={() => nav.go('room', { id: live.id })}>正在直播</Button>}
         {c && (c.following ? <Button onClick={(e) => openMenu(e.currentTarget, [{ label: '取消关注', danger: true, onClick: () => void follow(false) }])}>已关注<ChevronDown size={14} /></Button> : <Button kind="primary" icon={<Plus size={16} />} onClick={() => follow(true)}>关注</Button>)}
         {name && <PinButton pin={{ mid, name, face: face ?? '' }} />}
         <Button icon={<House size={16} />} onClick={() => nav.go('space', { mid })}>去空间</Button>

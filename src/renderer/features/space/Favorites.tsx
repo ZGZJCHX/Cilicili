@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Folder, Play } from 'lucide-react'
-import { Button, Empty, ErrorState, Grow, IconButton, Img, LoadMore, SearchInput, Segmented, Skeleton, VideoGrid, cx, hang } from '@/ui'
+import { Button, Empty, ErrorState, Grow, IconButton, Img, LoadMore, SearchInput, Segmented, Skeleton, VideoGrid, cx, hang, toastError } from '@/ui'
 import { count } from '@/lib/format'
 import { nav } from '@/lib/nav'
 import type { VideoItem } from '@/lib/types'
@@ -41,14 +41,23 @@ export function FavoriteFolder({ mid, self, id }: { mid: number; self: boolean; 
   const [order, setOrder] = useState('mtime')
   const [keyword, setKeyword] = useState('')
   const info = useQuery({ queryKey: ['space', 'folder', id], queryFn: () => api.get(A + '/x/v3/fav/folder/info', { media_id: id }) }).data
-  const q = usePaged(['space', 'folder-items', id, order, keyword], async (pn) => {
+  const page = async (pn: number) => {
     const d = await api.get(A + '/x/v3/fav/resource/list', { media_id: id, pn, ps: 40, keyword, order, type: 0, tid: 0, platform: 'web' })
     // 只放普通视频；番剧、音频等在收藏页里看
     return { items: ((d?.medias ?? []) as any[]).filter((m) => m.type === 2).map(media), more: !!d?.has_more }
-  })
+  }
+  const q = usePaged(['space', 'folder-items', id, order, keyword], page)
   // 整页都被过滤掉时接着取
   if (!q.items.length && q.hasNextPage && !q.isFetchingNextPage && !q.isFetchNextPageError) void q.fetchNextPage()
-  const alive = q.items.filter((v) => !v.dead)
+  const [busy, setBusy] = useState(false)
+  const all = async () => {
+    setBusy(true)
+    const out: VideoItem[] = []
+    try { for (let pn = 1, more = true; more; pn++) { const d = await page(pn); out.push(...d.items.filter((v) => !v.dead)); more = d.more } } catch (e) { toastError(e) }
+    setBusy(false)
+    // 中途断了就放已经取到的
+    if (out.length) void playAll(out)
+  }
   return <>
     <div className={s.listHead}>
       <IconButton label="全部收藏夹" onClick={() => upTo(mid, 'fav')}><ArrowLeft size={18} /></IconButton>
@@ -57,7 +66,7 @@ export function FavoriteFolder({ mid, self, id }: { mid: number; self: boolean; 
       <SearchInput className={s.search} placeholder="在这个收藏夹里搜索" onSearch={setKeyword} />
       <Segmented<string> value={order} options={[{ value: 'mtime', label: '最近收藏' }, { value: 'view', label: '最多播放' }, { value: 'pubtime', label: '最新投稿' }]} onChange={setOrder} />
       {self && <Button onClick={() => nav.go('library', { tab: 'fav', folder: id })}>管理</Button>}
-      <Button kind="primary" icon={<Play size={15} fill="currentColor" />} disabled={!alive.length} onClick={() => playAll(alive)}>播放全部</Button>
+      <Button kind="primary" icon={<Play size={15} fill="currentColor" />} busy={busy} disabled={!q.items.some((v) => !v.dead)} onClick={() => void all()}>播放全部</Button>
     </div>
     {q.error && !q.items.length ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : <>
       <VideoGrid items={q.items} loading={q.isPending ? 12 : 0} />

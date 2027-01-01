@@ -2,9 +2,9 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { ArrowUp, Check, ChevronDown, CircleAlert, Clock, Copy, RefreshCw, UserRound, EllipsisVertical, LoaderCircle, Search, X } from 'lucide-react'
+import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock, Copy, RefreshCw, UserRound, EllipsisVertical, LoaderCircle, Search, X } from 'lucide-react'
 import s from './ui.module.css'
-import './tilt'
+import './glass'
 import { count, duration, ago, img } from '@/lib/format'
 import { ApiError, A, api } from '@/lib/api'
 import type { VideoItem } from '@/lib/types'
@@ -25,11 +25,11 @@ const rectOf = (e: HTMLElement) => { const r = e.getBoundingClientRect(), z = cs
 // ---------- 按钮 ----------
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'default' | 'primary' | 'ghost' | 'danger'; small?: boolean; busy?: boolean; icon?: ReactNode }
 export function Button({ kind = 'default', small, busy, icon, children, className, disabled, ...p }: BtnProps) {
-  return <button type="button" {...p} disabled={disabled || busy} className={cx(s.btn, kind !== 'default' && s[kind], small && s.sm, className)}>{busy ? <Spinner size={16} /> : icon}{children}</button>
+  return <button type="button" data-press="" {...p} disabled={disabled || busy} className={cx(s.btn, kind !== 'default' && s[kind], small && s.sm, className)}>{busy ? <Spinner size={16} /> : icon}{children}</button>
 }
 /** label 必填：既是悬停提示也是读屏名称 */
 export function IconButton({ label, on, small, children, className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; on?: boolean; small?: boolean }) {
-  return <Tip text={label}><button type="button" aria-label={label} data-on={on || undefined} {...p} className={cx(s.icon, small && s.sm, className)}>{children}</button></Tip>
+  return <Tip text={label}><button type="button" data-press="" aria-label={label} data-on={on || undefined} {...p} className={cx(s.icon, small && s.sm, className)}>{children}</button></Tip>
 }
 export const Spinner = ({ size = 22 }: { size?: number }) => <LoaderCircle size={size} className={s.spin} aria-label="加载中" />
 export const Dot = ({ n }: { n: number }) => (n > 0 ? <span className={s.dot}>{n > 99 ? '99+' : n}</span> : null)
@@ -63,10 +63,10 @@ function useDir(value: unknown, options: Option<any>[]) {
   return { ref: box, 'data-dir': last.current.dir || undefined }
 }
 export function Tabs<T extends string | number>({ value, options, onChange, className }: { value: T; options: Option<T>[]; onChange(v: T): void; className?: string }) {
-  return <div role="tablist" {...useDir(value, options)} className={cx(s.track, s.tabs, className)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} className={s.tab} onClick={() => onChange(o.value)}>{o.label}{o.count !== undefined && <small className="num">{typeof o.count === 'number' ? count(o.count) : o.count}</small>}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} aria-hidden />}</div>
+  return <div role="tablist" {...useDir(value, options)} className={cx(s.track, s.tabs, className)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} className={s.tab} onClick={() => onChange(o.value)}>{o.label}{o.count !== undefined && <small className="num">{typeof o.count === 'number' ? count(o.count) : o.count}</small>}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} data-glide="1" aria-hidden />}</div>
 }
 export function Segmented<T extends string | number>({ value, options, onChange }: { value: T; options: Option<T>[]; onChange(v: T): void }) {
-  return <div role="tablist" {...useDir(value, options)} className={cx(s.track, s.seg)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} aria-hidden />}</div>
+  return <div role="tablist" {...useDir(value, options)} className={cx(s.track, s.seg)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} data-glide="1" aria-hidden />}</div>
 }
 export function Select<T extends string | number>({ value, options, onChange, label, small }: { value: T; options: Option<T>[]; onChange(v: T): void; label?: string; /** 28 高，只在没有分段、输入框的小地方用 */ small?: boolean }) {
   return <Button small={small} aria-label={label} onClick={(e) => openMenu(e.currentTarget, options.map((o) => ({ label: o.label, on: o.value === value, onClick: () => onChange(o.value) })))}>{label && <span style={{ color: 'var(--text-3)' }}>{label}</span>}{options.find((o) => o.value === value)?.label}<ChevronDown size={14} /></Button>
@@ -194,7 +194,7 @@ export function Page({ children, width, pad = true, ref, onRefresh, refreshLabel
     e.addEventListener('scroll', f, { passive: true }); addEventListener('nav:again', again)
     return () => { e.removeEventListener('scroll', f); removeEventListener('nav:again', again) }
   }, [])
-  return <ScrollCtx value={el}><div ref={(n) => { el.current = n; if (typeof ref === 'function') ref(n); else if (ref) ref.current = n }} className={s.page} data-pad={pad ? undefined : '0'}><div className={s.inner} style={{ maxWidth: pad ? (width ?? 1700) : width }}>{children}</div></div>{(fabs || onRefresh || far) && <div className={cx('clear', s.fabs)}>{fabs}{onRefresh && <Tip text={refreshLabel}><button type="button" aria-label={refreshLabel} onClick={onRefresh}><RefreshCw size={20} /></button></Tip>}{far && <Tip text="回到顶部"><button type="button" aria-label="回到顶部" onClick={() => el.current && toTop(el.current)}><ArrowUp size={20} /></button></Tip>}</div>}</ScrollCtx>
+  return <ScrollCtx value={el}><div ref={(n) => { el.current = n; if (typeof ref === 'function') ref(n); else if (ref) ref.current = n }} className={s.page} data-pad={pad ? undefined : '0'}><div className={s.inner} style={{ maxWidth: pad ? (width ?? 1700) : width }}>{children}</div></div>{(fabs || onRefresh || far) && <div className={cx('clear', s.fabs)}>{fabs}{onRefresh && <Tip text={refreshLabel}><button type="button" data-press="" aria-label={refreshLabel} onClick={onRefresh}><RefreshCw size={20} /></button></Tip>}{far && <Tip text="回到顶部"><button type="button" data-press="" aria-label="回到顶部" onClick={() => el.current && toTop(el.current)}><ArrowUp size={20} /></button></Tip>}</div>}</ScrollCtx>
 }
 export const PageHead = ({ title, children }: { title?: ReactNode; children?: ReactNode }) => <div className={s.head}>{title && <h1>{title}</h1>}{children}</div>
 export const Grow = () => <div className={s.grow} />
@@ -210,6 +210,19 @@ export function LoadMore({ more, busy, error, onLoad, endText = '到底了', mar
     return () => io.disconnect()
   }, [more, busy, error])
   return <div ref={ref} className={s.end}>{error ? <>{error instanceof Error ? error.message : '加载失败'}　<Button small onClick={onLoad}>重试</Button></> : busy ? <Spinner /> : !more ? endText : null}</div>
+}
+
+/** 页码。中间最多露 5 页，首尾常在；compact 只有“3 / 25”和左右两个按钮 */
+export function Pager({ page, pages, onChange, compact }: { page: number; pages: number; onChange(p: number): void; compact?: boolean }) {
+  if (pages < 2) return null
+  const from = Math.max(2, Math.min(page - 2, pages - 5)), to = Math.min(pages - 1, Math.max(page + 2, 6))
+  const mid = Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i)
+  const num = (n: number) => <button key={n} type="button" aria-current={n === page ? 'page' : undefined} onClick={() => n !== page && onChange(n)}>{n}</button>
+  return <nav className={s.pager} aria-label="翻页">
+    <IconButton label="上一页" disabled={page <= 1} onClick={() => onChange(page - 1)}><ChevronLeft size={18} /></IconButton>
+    {compact ? <span className="num">{page} / {pages}</span> : <>{num(1)}{from > 2 && <i>…</i>}{mid.map(num)}{to < pages - 1 && <i>…</i>}{num(pages)}</>}
+    <IconButton label="下一页" disabled={page >= pages} onClick={() => onChange(page + 1)}><ChevronRight size={18} /></IconButton>
+  </nav>
 }
 
 // ---------- 视频卡片 ----------

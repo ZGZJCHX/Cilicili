@@ -4,7 +4,8 @@ import { every } from '@/lib/idle'
 import { useNow } from '@/lib/now'
 import { useDrawer } from '@/lib/slide'
 import { nav, usePanel, useRoute } from '@/lib/nav'
-import { setSettings, useSettings } from '@/lib/settings'
+import { setSettings } from '@/lib/settings'
+import { useDark } from '@/lib/theme'
 import { pinsApi, usePins } from '@/lib/pins'
 import { useUnread } from '@/lib/unread'
 import { useMe } from '@/lib/me'
@@ -16,24 +17,23 @@ import s from './shell.module.css'
 
 /** 播放窗口里正在放的视频：点封面叫出窗口，点按钮暂停或继续 */
 function NowPlaying() {
-  const now = useNow((x) => x.now)
+  const now = useNow((x) => x.now), dark = useDark()
   if (!now) return null
-  return <div className={s.now} data-playing={now.playing || undefined}><CoverGlow cover={now.cover} part="now" />
+  return <div className={s.now} data-playing={now.playing || undefined}>{/* 颜色按深浅色调过，等界面真的换完再重画 */}<CoverGlow key={String(dark)} cover={now.cover} part="now" />
     <Tip side="right" text={now.title}><button className={s.nowcover} aria-label={'打开播放窗口：' + now.title} onClick={() => void window.bili.invoke('window:player', null)}><Img src={now.cover} w={96} h={96} style={{ aspectRatio: 1 }} /></button></Tip>
     <button className={s.nowbtn} aria-label={now.playing ? '暂停' : '继续播放'} onClick={() => void window.bili.invoke('window:toggle')}>{now.playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}</button>
   </div>
 }
 export function Sidebar() {
-  const route = useRoute(), me = useMe(), theme = useSettings((x) => x.theme)
+  const route = useRoute(), me = useMe(), dark = useDark()
   const unread = useUnread((x) => x.total), panel = usePanel((x) => x.messages)
   const hasNew = usePins((x) => x.pins.some((p) => pinsApi.hasNew(x, p.mid)))
   // 用普通函数而不是组件：每次重画都保留同一个按钮，选中块才能滑过去
   const item = ({ n, label, icon, on, dot }: { n: RouteName; label: string; icon: ReactNode; on: boolean; dot?: boolean }) => <button key={n} className={s.item} aria-current={on ? 'page' : undefined} onClick={() => (nav.go as any)(n, {})}>{icon}{label}{dot && !on && <span className={s.badge} style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)' }} />}</button>
   const mine = route.name === 'space' && !!me && Number(route.params.mid) === Number(me.mid)
   const foot = ({ id, label, icon, on, panel, onClick, badge = 0 }: { /** 文字会变的按钮要给，换字时才不会被重建 */ id?: string; label: string; icon: ReactNode; on?: boolean; panel?: boolean; onClick(): void; badge?: number }) => <Tip key={id ?? label} side="right" text={label}><button aria-label={label} aria-current={on ? 'page' : undefined} aria-expanded={panel} onClick={onClick}>{icon}<span className={s.badge}><Dot n={badge} /></span></button></Tip>
-  const dark = theme !== 'light'
   return <nav className={cx('glass', s.side)}>
-    {['home', 'live', 'bangumi', 'following', 'library', 'creator', 'settings'].includes(route.name) || mine ? <i className={s.sel} aria-hidden /> : null}
+    {['home', 'live', 'bangumi', 'following', 'library', 'creator', 'settings'].includes(route.name) || mine ? <i className={s.sel} data-glide="1" aria-hidden /> : null}
     {item({ n: 'home', label: '首页', icon: <HomeIcon on={route.name === 'home'} />, on: route.name === 'home' })}
     {item({ n: 'following', label: '动态', icon: <FanIcon on={route.name === 'following'} />, on: route.name === 'following', dot: hasNew })}
     {item({ n: 'bangumi', label: '追番', icon: <BangumiIcon on={route.name === 'bangumi'} />, on: route.name === 'bangumi' })}

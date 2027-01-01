@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Play } from 'lucide-react'
-import { Button, Empty, ErrorState, Grow, IconButton, Img, LoadMore, Segmented, Skeleton, VideoGrid, cx, hang } from '@/ui'
-import { ago, count } from '@/lib/format'
+import { Button, Empty, ErrorState, Grow, IconButton, LoadMore, Segmented, Skeleton, VideoGrid } from '@/ui'
+import { count } from '@/lib/format'
 import { nav } from '@/lib/nav'
-import { A, api, collPage, toColls, usePaged } from './data'
+import { A, api, collPage, toColls, useCols, usePaged } from './data'
 import { collAll, upTo } from './collections'
 import s from './space.module.css'
 
+/** 一个合集一行，露出前几个视频 */
 export function Lists({ mid, me }: { mid: number; me: number }) {
+  const [ref, cols] = useCols(272)
   const q = usePaged(['space', 'lists', mid], async (pn) => {
     const d = await api.get(A + '/x/polymer/web-space/seasons_series_list', { mid, page_num: pn, page_size: 20 }, { wbi: true })
     return { items: toColls(d?.items_lists), more: pn * 20 < (d?.items_lists?.page?.total ?? 0) }
@@ -16,14 +18,16 @@ export function Lists({ mid, me }: { mid: number; me: number }) {
   if (q.error && !q.items.length) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />
   if (!q.isPending && !q.items.length) return <Empty title="还没有合集和系列" />
   return <>
-    <div className={s.collGrid}>
-      {q.items.map((c) => <article key={c.kind + c.id} data-plate="grid" className={s.coll} tabIndex={0} onClick={() => nav.go('space', { mid, tab: `lists:${c.kind}${c.id}` })} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) nav.go('space', { mid, tab: `lists:${c.kind}${c.id}` }) }}><div className={s.lift} data-lift="">
-        <div className={s.collCover}><Img src={c.cover} w={340} h={191} className={s.cover} /><span className="num">{c.total} 个视频</span>
-          <button type="button" onClick={(e) => { e.stopPropagation(); void collAll(mid, c, me) }}><Play size={14} fill="currentColor" />播放全部</button></div>
-        <h3 className={cx('clamp2', hang(c.title))} title={c.title}>{c.title}</h3>
-        <p>{c.kind === 's' ? '合集' : '系列'}{c.time ? `　更新于 ${ago(c.time)}` : ''}</p>
-      </div></article>)}
-      {q.isPending && Array.from({ length: 8 }, (_, i) => <Skeleton key={i} h="auto" style={{ aspectRatio: '16/10', borderRadius: 'var(--r-in)' }} />)}
+    <div ref={ref} className={s.sections}>
+      {q.items.map((c) => <section key={c.kind + c.id}>
+        <div className={s.sectionHead}>
+          <h2 className="clamp1" title={c.title}>{c.title}</h2><span className="num">{c.kind === 's' ? '合集' : '系列'}　{c.total} 个视频</span>
+          <Button small kind="ghost" icon={<Play size={14} />} onClick={() => void collAll(mid, c, me)}>播放全部</Button>
+          {c.total > Math.min(cols, c.videos.length) && <Button small kind="ghost" onClick={() => nav.go('space', { mid, tab: `lists:${c.kind}${c.id}` })}>查看全部</Button>}
+        </div>
+        <VideoGrid items={c.videos.slice(0, cols)} />
+      </section>)}
+      {q.isPending && <VideoGrid items={[]} loading={(cols || 4) * 2} />}
     </div>
     {!q.isPending && <LoadMore more={q.hasNextPage} busy={q.isFetchingNextPage} error={q.isFetchNextPageError ? q.error : undefined} onLoad={() => void q.fetchNextPage()} />}
   </>

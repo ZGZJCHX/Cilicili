@@ -13,6 +13,7 @@ import { openLink } from '@/lib/link'
 import { ErrorState, Hosts, IconButton, SearchInput, Tabs, cx } from '@/ui'
 import { slide, useDrawer } from '@/lib/slide'
 import { startNow } from '@/lib/now'
+import { followTheme } from '@/lib/theme'
 import s from './shell.module.css'
 
 /** 顶栏搜索框：features/search/SearchBox.tsx 存在时用它（带联想和历史） */
@@ -39,11 +40,17 @@ function Views({ keep = 8 }: { keep?: number }) {
 }
 function Header() {
   const route = useRoute(), index = useNav((x) => x.index), tabs = useHeader((x) => x.tabs), root = ROOTS.includes(route.name)
-  const brand = useRef<HTMLDivElement>(null)
+  const brand = useRef<HTMLDivElement>(null), bar = useRef<HTMLElement>(null), at = useNav((x) => x.stack[x.index].id)
+  // 有内容从顶栏下面经过时，顶栏玻璃的投影加深。换页先归零，新页恢复滚动位置时会再触发一次 scroll
+  useEffect(() => {
+    const e = bar.current!; e.toggleAttribute('data-under', false)
+    const f = (ev: Event) => { const t = ev.target as HTMLElement; if (t.clientHeight > innerHeight * .8 && !t.closest?.('section')) e.toggleAttribute('data-under', t.scrollTop > 24) }
+    document.addEventListener('scroll', f, { capture: true, passive: true }); return () => document.removeEventListener('scroll', f, { capture: true })
+  }, [at])
   // 进出动态页时，logo 和标签跟着 UP 卡一起滑，不跳
   const left = useRef<number>(undefined), rail = route.name === 'following'
   useLayoutEffect(() => { const el = brand.current!, x = el.offsetLeft; if (left.current !== undefined) slide(el, 0, { from: left.current - x }); const keep = () => { left.current = el.offsetLeft }; keep(); addEventListener('resize', keep); return () => removeEventListener('resize', keep) }, [rail])
-  return <header className={s.top} data-topbar><div className={s.edge} aria-hidden /><div ref={brand} className={s.lead}>
+  return <header ref={bar} className={s.top} data-topbar><div className={s.edge} aria-hidden /><div ref={brand} className={s.lead}>
     {!root && index > 0 && <div className={cx('clear', s.back)}><IconButton label="返回" onClick={nav.back}><ArrowLeft size={20} /></IconButton></div>}
     <div className={s.brand}><button className={s.logo} aria-label="回到首页" onClick={() => nav.go('home')}><svg width="79" height="36" viewBox="0 0 2240 1024" fill="var(--accent)" aria-hidden><path d={LOGO} /></svg></button>
     {tabs && <Tabs key={tabs.options.map((o) => o.value).join()} {...tabs} className={s.htabs} />}</div></div>
@@ -66,11 +73,7 @@ const back = () => { if (!usePanel.getState().messages || window.dispatchEvent(n
 /** 两个窗口共用：主题、缩放、快捷键、跨窗口跳转 */
 function useApp() {
   const theme = useSettings((x) => x.theme), zoom = useSettings((x) => x.zoom)
-  useEffect(() => {
-    const mq = matchMedia('(prefers-color-scheme: dark)')
-    const apply = () => { const dark = theme === 'system' ? mq.matches : theme === 'dark'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; window.bili.win.setDark(dark) }
-    apply(); mq.addEventListener('change', apply); return () => mq.removeEventListener('change', apply)
-  }, [theme])
+  useLayoutEffect(() => followTheme(theme), [theme])
   useEffect(() => { const st = document.documentElement.style as any; st.zoom = String(zoom); st.setProperty('--zoom', String(zoom)) }, [zoom])
   useEffect(() => {
     const offs = [window.bili.on('link', (u: string) => void openLink(u)), window.bili.on('nav', (d: string) => (d === 'back' ? back() : nav.forward())), window.bili.on('route', (r: Route) => { usePanel.setState({ messages: null }); nav.to(r) })]

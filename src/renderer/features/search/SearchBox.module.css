@@ -1,10 +1,12 @@
 .box { position: relative; width: 100%; }
 /* 材质和圆角来自全局 class clear；高度和顶栏的标签胶囊一致 */
-.field { display: flex; align-items: center; gap: 8px; height: var(--cap); padding: 0 8px 0 16px; color: var(--text-3); transition: box-shadow var(--t-fast); }
-.field:focus-within { box-shadow: inset 0 0 0 1.5px var(--text-3), var(--clear-shadow); }
+.field { position: relative; display: flex; align-items: center; gap: 8px; height: var(--cap); padding: 0 8px 0 16px; color: var(--text-3); transition: box-shadow var(--t-mid); }
+/* 鼠标点进来：玻璃自己亮起来、投影加深，不画圈；键盘进来（data-kbd，ui/glass.tsx 记）和提高对比度时才在玻璃外面画圈 */
+.field:focus-within { background: linear-gradient(#ffffff08, #ffffff08), var(--mat-clear); box-shadow: inset 1px 1.5px 1.5px -.5px var(--hi), var(--rim), var(--drop-over); color: var(--text-2); }
+:global(html[data-kbd]) .field:focus-within { outline: 2px solid var(--text-3); outline-offset: 2px; } @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .field:focus-within { background: var(--mat-rest); box-shadow: var(--clear-shadow); } } @media (prefers-contrast: more) { .field:focus-within { outline: 2px solid var(--text); outline-offset: 2px; } }
 .field input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; color: var(--text); }
-.field input::placeholder { color: var(--text-3); }
-.drop { position: absolute; z-index: 600; right: 0; width: max(100%, 460px); top: calc(100% + 8px); max-height: min(70vh, 620px); overflow: auto; padding: 6px; border-radius: var(--r-lg); }
+.field input::placeholder { color: inherit; }
+.drop { position: absolute; z-index: 600; right: 0; width: max(100%, 460px); top: calc(100% + 8px); max-height: min(70vh, 620px); overflow: auto; padding: 6px; border-radius: var(--r-lg); transform-origin: calc(100% - 150px) 0; animation: drop var(--t-spring) var(--spring); } @keyframes drop { from { opacity: 0; scale: .8 .5; } 20% { opacity: 1; } }
 .drop header { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px 8px; font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 500; font-family: var(--font-title); }
 .drop section + section { margin-top: 8px; }
 .link { font-size: var(--fs-xs); font-weight: 400; font-family: var(--font); line-height: var(--lh-xs); color: var(--text-3); padding: 2px 8px; border-radius: var(--r-full); }

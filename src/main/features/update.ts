@@ -1,0 +1,104 @@
+/** 自动更新：用 electron-updater（原版客户端也是它）查 GitHub 上的正式版，下载核对好，等用户点“重启更新”。
+ *  免安装版只提示，不下载。更新源写在 resources/app-update.yml，由 scripts/pack.mjs 生成 */
+import { app, shell } from 'electron'
+import { CancellationToken, NsisUpdater } from 'electron-updater'
+import fs from 'node:fs'
+import path from 'node:path'
+import type { UpdateState } from '@shared/ipc'
+import type { Feature } from '../feature'
+import { BRIDGE, READONLY, emit, log, mainWindow, playerWindow } from '../context'
+import { isIdle } from '../idle'
+import { getSettings, onSettings } from '../settings'
+import { due } from './_update-core'
+
+const PAGE = 'https://github.com/ZGZJCHX/Cilicili/releases'
+/** 测试窗口和没打包的程序不检查 */
+const OFF = READONLY || !app.isPackaged
+const DIR = path.dirname(process.execPath)
+/** 有卸载程序才是安装版 */
+const installed = () => fs.existsSync(path.join(DIR, 'Uninstall Cilicili.exe'))
+
+let made: NsisUpdater | null = null
+function updater() {
+  if (made) return made
+  const u = made = new NsisUpdater()
+  u.autoDownload = false; u.autoInstallOnAppQuit = false // 装到哪由安装包自己从注册表读，就是现在这个目录
+  u.logger = { info: () => {}, warn: (m) => log('update', m), error: () => {} } // 出错由 run() 统一记
+  u.on('error', (e) => { if (installing) log('update install', e) }) // 其余时候同一个错误会从 Promise 抛出来
+  u.on('download-progress', (p) => { moved = Date.now(); const v = p.percent / 100; if (v - sent < .01) return; sent = v; set({ phase: 'downloading', version: found, progress: v }) })
+  return u
+}
+
+let state: UpdateState = { phase: 'idle' }
+let found: string | undefined, ready: string | undefined, file = '', installing = false
+let running: Promise<void> | null = null, job: { stop: CancellationToken; manual: boolean } | null = null
+let last: number | undefined, failed = false, sent = 0, moved = 0
+/** 这么久没动静就算断了：electron-updater 自己的超时在 Electron 的网络栈上不起作用 */
+const STALL = 60e3
+function set(s: UpdateState) { state = s; emit('update:state', s) }
+/** 回到“已准备好”或“有新版” */
+const rest = () => set(ready ? { phase: 'ready', version: ready } : found ? { phase: 'found', version: found, installable: installed() } : { phase: 'latest' })
+const human = (e: any) => /ERR_CHECKSUM/.test(e?.code) ? '安装包和发布页上的不一致，已丢弃' : e?.statusCode === 403 || e?.statusCode === 429 ? 'GitHub 暂时不让查，过一会儿再试' : '连不上 GitHub，检查网络后再试'
+
+async function fetchNew(manual: boolean) {
+  if (!found || ready || !installed()) return
+  const stop = new CancellationToken()
+  let stalled = false
+  job = { stop, manual }; sent = 0; moved = Date.now()
+  const watch = setInterval(() => { if (Date.now() - moved > STALL) { stalled = true; stop.cancel() } }, 5e3)
+  set({ phase: 'downloading', version: found, progress: 0 })
+  try { file = (await updater().downloadUpdate(stop))[0]; ready = found; log('update ready', ready) } catch (e) { if (stalled || !stop.cancelled) throw e } finally { clearInterval(watch); job = null }
+  rest()
+}
+async function check() {
+  if (!ready) set({ phase: 'checking' })
+  // 最新的正式版里没有 latest.yml：是有自动更新之前发的，不会比现在新
+  let t: NodeJS.Timeout
+  const late = new Promise<never>((_, no) => { t = setTimeout(() => { if (!ready) made = null; no(new Error('检查超时')) }, STALL) }) // 卡住的那次会被库记着，换一个新的才能重查
+  const r = await Promise.race([updater().checkForUpdates(), late]).catch((e) => { if (e?.code === 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND') return null; throw e }).finally(() => clearTimeout(t))
+  const v = r?.isUpdateAvailable ? r.updateInfo.version : undefined
+  if (ready !== v) ready = undefined // 撤回了，或又有更新的一版
+  found = v
+  rest()
+}
+/** 同一时间只做一件 */
+function run(fn: () => Promise<void>) {
+  return (running ??= fn().then(() => { failed = false }, (e) => {
+    log('update', e); failed = true
+    if (ready) rest(); else set({ phase: 'error', version: found, error: human(e) })
+  }).finally(() => { last = Date.now(); running = null }))
+}
+/** 开着播放窗口、或正在给前台程序让路时，后台不下载，免得抢网速 */
+const busy = () => isIdle() || !!playerWindow()?.isVisible()
+
+export default {
+  name: 'update',
+  setup({ handle }) {
+    handle('state', () => state)
+    handle('check', async () => { if (OFF) throw new Error('测试模式不检查更新'); await run(check); if (found && !ready && !failed && getSettings().autoUpdate && !busy()) void run(() => fetchNew(false)) })
+    handle('download', () => run(() => fetchNew(true)))
+    handle('install', () => {
+      if (OFF || !ready) throw new Error('新版还没有准备好')
+      if (!fs.existsSync(file)) { ready = undefined; rest(); throw new Error('安装包不见了，可能被杀毒软件删了，请重新下载') }
+      installing = true; log('update install', ready); updater().quitAndInstall(true, true)
+    })
+    handle('page', () => shell.openExternal(PAGE))
+    if (BRIDGE) handle('fake', set) // 测试窗口用来看各种状态的样子
+    if (OFF) return
+    const started = Date.now()
+    // 由 agent 在后台拉起时没有窗口，不查；用户打开窗口后照常
+    const tick = async () => {
+      if (!getSettings().autoUpdate || !mainWindow() || running) return
+      if (due({ now: Date.now(), started, last, failed })) await run(check)
+      if (getSettings().autoUpdate && found && !ready && !failed && installed() && !busy()) await run(() => fetchNew(false))
+    }
+    setTimeout(tick, 31e3)
+    setInterval(tick, 10 * 60e3).unref()
+    let auto = getSettings().autoUpdate
+    onSettings((s) => {
+      if (s.autoUpdate === auto) return
+      auto = s.autoUpdate
+      if (auto) void tick(); else if (job && !job.manual) job.stop.cancel()
+    })
+  },
+} satisfies Feature

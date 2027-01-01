@@ -3,8 +3,18 @@
 .sectionHead { display: flex; align-items: baseline; gap: var(--s2); margin-bottom: var(--s3); }
 .sectionHead h2 { font-size: var(--fs-lead); line-height: var(--lh-lead); }
 .sectionHead small { color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-.note { display: flex; align-items: center; gap: var(--s3); min-height: 40px; color: var(--text-3); }
-.expand { display: flex; justify-content: center; margin-top: var(--s3); }
+.note { display: inline-flex; align-items: center; gap: var(--s3); color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+/* 关注的主播：一行几位，几十个也不会把推荐推得太远 */
+.hosts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 20px; }
+.host { min-width: 0; text-align: left; border-radius: var(--r-in); }
+.hostIn { position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.who b { font-size: var(--fs-lead); line-height: var(--lh-lead); }
+.who > span { color: var(--text-2); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.who small { color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs); }
+.thumb { position: relative; flex: none; width: 136px; }
+.thumbImg { aspect-ratio: 16/9; border-radius: var(--r-md); }
+.heat { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 4px; padding: 24px 8px 6px; border-radius: 0 0 var(--r-md) var(--r-md); background: linear-gradient(#0000, #00000024 20%, #0000008f 52%, #0000009e); color: #fff; font: 500 var(--fs-xs)/var(--lh-xs) var(--font-title); font-variant-numeric: tabular-nums; }
 .filter { margin-bottom: var(--s4); }
 .tabsRow { overflow-x: auto; scrollbar-width: none; }
 .subs { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s3); }

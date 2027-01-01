@@ -4,6 +4,7 @@ import { Check, GripVertical, Pin as PinIcon, RotateCcw, Undo2, X } from 'lucide
 import { pinsApi, usePins, type Pin } from '@/lib/pins'
 import { Avatar, Button, Dialog, Empty, Grow, IconButton, toastError } from '@/ui'
 import { FollowList } from './FollowList'
+import { Recommended } from './Recommended'
 import s from './pins.module.css'
 
 const same = (a: Pin[], b: Pin[]) => a.length === b.length && a.every((x, i) => x.mid === b[i].mid)
@@ -23,10 +24,10 @@ function Manager({ onClose }: { onClose(): void }) {
   return <Dialog open onClose={onClose} title="固定的 UP" width={960} footer={<>
     <Button kind="ghost" icon={<RotateCcw size={16} />} busy={busy} onClick={reset}>恢复默认</Button><Button kind="ghost" disabled={!pins.length} onClick={() => apply([])}>清空</Button><Grow />
     <Button icon={<Undo2 size={16} />} disabled={!past.length} onClick={undo}>撤销</Button><Button kind="primary" onClick={onClose}>完成</Button></>}>
-    <div className={s.cols}>
+    <div className={s.body}><Recommended pins={pins} onPin={toggle} /><div className={s.cols}>
       <FollowList selected={new Set(pins.map((x) => x.mid))} onToggle={toggle} on={<><Check size={16} />已固定</>} off={<><PinIcon size={16} />固定</>} />
       <div className={s.pane}><h3 className={s.h}>已固定 <small className="num">{pins.length}</small></h3><Pinned pins={pins} onChange={apply} /></div>
-    </div>
+    </div></div>
   </Dialog>
 }
 

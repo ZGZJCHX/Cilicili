@@ -44,6 +44,6 @@
 .fail { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .fail strong { flex: 1 1 280px; color: var(--bad); font-weight: 500; font-family: var(--font-title); font-size: var(--fs-md); }
 
 /* 顶栏搜索框左边，隔 12。宽和右边距与外壳 .top 的 --sw、--sr 同一算法 */
-.pill { position: absolute; z-index: 12; top: var(--inset); right: calc(var(--sr) + var(--sw) + 12px); display: flex; align-items: center; gap: 8px; height: var(--cap); padding: 0 20px 0 14px; /* 例外：高 48 的胶囊里 22 的圆环，左边与上下留白相近 */ font-size: var(--fs-sm); -webkit-app-region: no-drag; } .pill:hover { background: var(--surface-3); } .pill[data-bad] { color: var(--bad); }
+.pill { position: absolute; z-index: 12; top: var(--inset); right: calc(var(--sr) + var(--sw) + 12px); display: flex; align-items: center; gap: 8px; height: var(--cap); padding: 0 20px 0 14px; /* 例外：高 48 的胶囊里 22 的圆环，左边与上下留白相近 */ font-size: var(--fs-sm); -webkit-app-region: no-drag; } .pill:hover { background: linear-gradient(var(--hover), var(--hover)), var(--mat-clear); } .pill[data-bad] { color: var(--bad); }
 .pill svg circle { fill: none; stroke: var(--surface-3); stroke-width: 2.5; } .pill svg circle + circle { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dasharray .25s linear; }
 @media (max-width: 1240px) { .pill { justify-content: center; width: var(--cap); padding: 0; } .pill span { display: none; } }

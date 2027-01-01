@@ -1,18 +1,21 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type MouseEvent } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronUp, Users } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { Avatar, Button, Empty, ErrorState, Img, LoadMore, Page, Skeleton, Tabs, cx, hang, openMenu } from '@/ui'
 import { count } from '@/lib/format'
+import { onAirFor } from './time'
 import { nav } from '@/lib/nav'
 import { useMe } from '@/lib/me'
 import { queryClient } from '@/lib/query'
-import { areaRooms, areas, followedLive, recommended, type LiveCard } from './data'
+import { areaRooms, areas, recommended, useFollowedLive, type LiveCard } from './data'
 import s from './live.module.css'
 
+const enter = (r: LiveCard) => nav.go('room', { id: r.id })
+const menu = (r: LiveCard) => (e: MouseEvent) => { e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY }, [{ label: '进入直播间', onClick: () => enter(r) }, ...(r.uid ? [{ label: `查看 ${r.uname}`, onClick: () => nav.go('space', { mid: r.uid }) }] : [])]) }
+
 function Card({ r }: { r: LiveCard }) {
-  const open = () => nav.go('room', { id: r.id })
-  return <article data-plate="grid" className={s.card} tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open() }}
-    onContextMenu={(e) => { e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY }, [{ label: '进入直播间', onClick: open }, ...(r.uid ? [{ label: `查看 ${r.uname}`, onClick: () => nav.go('space', { mid: r.uid }) }] : [])]) }}><div className={s.lift} data-lift="">
+  return <article data-plate="grid" className={s.card} tabIndex={0} onClick={() => enter(r)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) enter(r) }}
+    onContextMenu={menu(r)}><div className={s.lift} data-lift="">
     <div className={s.coverBox}>
       <Img src={r.cover} w={360} h={203} className={s.cover} eager />
       <div className={s.meta}><span className="num"><Users size={12} />{count(r.online)}</span>{r.area && <span className="clamp1">{r.area}</span>}</div>
@@ -28,26 +31,28 @@ function Card({ r }: { r: LiveCard }) {
 }
 const Skeletons = ({ n }: { n: number }) => <>{Array.from({ length: n }, (_, i) => <div key={i}><Skeleton h="auto" style={{ borderRadius: 'var(--r-in)', aspectRatio: '16/9' }} /><Skeleton w="88%" style={{ marginTop: 12 }} /><Skeleton w="45%" style={{ marginTop: 8 }} /></div>)}</>
 
-/** 关注的直播：默认两行，多了可展开 */
+/** 关注的主播：认人为主，头像和名字在前，封面缩在右边 */
+function Host({ r }: { r: LiveCard }) {
+  const time = onAirFor(r.since)
+  return <button type="button" data-plate="row" className={s.host} onClick={() => enter(r)} onContextMenu={menu(r)}><span className={s.hostIn} data-lift="">
+    <Avatar src={r.face} size={56} />
+    <span className={s.who}>
+      <b className="clamp1" title={r.uname}>{r.uname}</b>
+      <span className="clamp1" title={r.title}>{r.title}</span>
+      <small className="clamp1 num">{[r.area, time].filter(Boolean).join(' · ')}</small>
+    </span>
+    <span className={s.thumb}><Img src={r.cover} w={136} h={77} className={s.thumbImg} eager /><span className={s.heat}><Users size={12} />{count(r.online)}</span></span>
+  </span></button>
+}
+const HostSkeletons = () => <>{Array.from({ length: 4 }, (_, i) => <div key={i} className={s.hostIn}><Skeleton w={56} h={56} style={{ borderRadius: '50%' }} /><span className={s.who}><Skeleton w="60%" /><Skeleton w="90%" h={12} style={{ marginTop: 8 }} /></span><Skeleton w={136} h={77} style={{ borderRadius: 'var(--r-md)' }} /></div>)}</>
+
+/** 正在直播的关注，全部列出来。没人在播时只占一行 */
 function Followed() {
-  const me = useMe()
-  const q = useQuery({ queryKey: ['live', 'followed', me?.mid], queryFn: followedLive, enabled: !!me?.isLogin, refetchInterval: 60e3 })
-  const [all, setAll] = useState(false)
-  const [cols, setCols] = useState(6)
-  const measure = (el: HTMLDivElement | null) => {
-    if (!el) return
-    const ro = new ResizeObserver(() => { if (el.clientWidth) setCols(getComputedStyle(el).gridTemplateColumns.split(' ').length) })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }
-  const list = q.data ?? []
+  const me = useMe(), q = useFollowedLive(), list = q.data
+  const note = me && !me.isLogin ? <>登录后能看到关注的主播<Button small onClick={() => window.dispatchEvent(new Event('app:login'))}>扫码登录</Button></> : list && !list.length ? '关注的主播现在都没开播' : null
   return <section className={s.section}>
-    <div className={s.sectionHead}><h2>关注的直播</h2>{q.data && <small className="num">{list.length}</small>}</div>
-    {me && !me.isLogin ? <div className={s.note}>登录后能看到关注的主播<Button small onClick={() => window.dispatchEvent(new Event('app:login'))}>扫码登录</Button></div>
-      : q.error && !q.data ? <ErrorState small error={q.error} onRetry={() => q.refetch()} />
-      : q.data && !list.length ? <div className={s.note}>关注的主播现在都没开播，先看看下面的推荐</div>
-      : <div className={s.grid} ref={measure}>{q.data ? (all ? list : list.slice(0, cols * 2)).map((r) => <Card key={r.id} r={r} />) : <Skeletons n={cols} />}</div>}
-    {list.length > cols * 2 && <div className={s.expand}><Button small kind="ghost" icon={all ? <ChevronUp size={14} /> : <ChevronDown size={14} />} onClick={() => setAll(!all)}>{all ? '收起' : `展开全部 ${list.length} 个`}</Button></div>}
+    <div className={s.sectionHead}><h2>正在直播</h2>{note ? <span className={s.note}>{note}</span> : !!list && <small className="num">{list.length}</small>}</div>
+    {note ? null : q.error && !list ? <ErrorState small error={q.error} onRetry={() => q.refetch()} /> : <div className={s.hosts}>{list ? list.map((r) => <Host key={r.id} r={r} />) : <HostSkeletons />}</div>}
   </section>
 }
 

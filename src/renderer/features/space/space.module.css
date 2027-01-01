@@ -24,6 +24,9 @@
 
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s4); }
 .search { width: 280px; height: var(--h-md); }
+/* 最后一页再短也撑满一屏，页面不会缩上去带动大视频 */ .paged { min-height: calc(var(--vh) - var(--topbar)); }
+.pageOf { transition: opacity var(--t-fast); } .pageOf[data-stale] { opacity: .5; }
+.pages { margin-top: var(--s6); }
 .muted { color: var(--text-3); font-size: var(--fs-sm); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin: calc(-1 * var(--s1)) 0 var(--s4); }
 .chips button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--r-full); color: var(--text-2); font-size: var(--fs-sm); }
@@ -35,8 +38,7 @@
 .sectionHead { display: flex; align-items: center; gap: var(--s3); min-height: var(--h-sm); margin-bottom: var(--s3); min-width: 0; }
 .sectionHead h2 { font-size: var(--fs-lead); line-height: var(--lh-lead); font-weight: 500; font-family: var(--font-title); min-width: 0; }
 .sectionHead span { color: var(--text-3); font-size: var(--fs-sm); white-space: nowrap; }
-.topRow { display: flex; flex-wrap: wrap; gap: var(--s6); }
-.feature { flex: 2 1 640px; max-width: 1040px; cursor: pointer; border-radius: var(--r-in); min-width: 0; }
+.feature { max-width: 1040px; cursor: pointer; border-radius: var(--r-in); min-width: 0; }
 /* 大封面圆角 18，底板外扩 6，所以底板圆角 24 */
 .featureLift { position: relative; isolation: isolate; display: flex; gap: var(--s5); } .featureLift > i[data-flat][aria-hidden] { border-radius: var(--r-lg); }
 .featureCover { position: relative; align-self: flex-start; flex: 0 1 420px; min-width: 260px; }
@@ -46,11 +48,7 @@
 .featureText small { color: var(--text-3); font-size: var(--fs-xs); font-weight: 500; font-family: var(--font-title); }
 .featureText h3 { font-size: var(--fs-lg); line-height: var(--lh-lg); }
 .featureText p { color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-.featureText blockquote { margin: 0; color: var(--text-2); }
 .desc { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
-.notice { flex: 1 1 280px; max-width: 520px; } .topRow[data-solo] .notice { max-width: 760px; flex-grow: 0; flex-basis: 760px; }
-.notice h4 { margin-bottom: var(--s2); font-size: var(--fs-sm); color: var(--text-3); font-weight: 500; font-family: var(--font-title); }
-.notice p { color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
 
 .feed { display: flex; align-items: flex-start; gap: var(--s5); }
 .feed > div { display: flex; flex-direction: column; gap: var(--s4); flex: 1; min-width: 0; max-width: 850px; }
@@ -72,11 +70,11 @@
 .listHead h2 { font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 500; font-family: var(--font-title); }
 .listHead p { color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
 
-.opusGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 32px 20px; }
+.opusGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 32px 20px; } .opusGrid[data-wide] { grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); }
 /* 悬停底板和倾斜由 ui/tilt.ts 给 */
 .tile { position: relative; isolation: isolate; display: flex; flex-direction: column; flex: 1; gap: var(--s2); min-width: 0; border-radius: inherit; } .tile > :is(span, small) { position: relative; z-index: 2; }
 .opus { content-visibility: auto; contain-intrinsic-size: auto 300px; display: flex; flex-direction: column; min-width: 0; text-align: left; border-radius: var(--r-in); }
-.opusImg { aspect-ratio: 1; border-radius: var(--r-in); }
+.opusImg { aspect-ratio: 1; border-radius: var(--r-in); } .opusGrid[data-wide] .opusImg { aspect-ratio: 16/9; }
 .opus[data-text] .tile { padding: var(--s4); background: var(--surface); justify-content: space-between; }
 .opusText { display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; color: var(--text-2); }
 .opus small { display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); }

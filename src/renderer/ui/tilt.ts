@@ -7,7 +7,7 @@ import s from './ui.module.css'
 const MAX = 10, SCALE = 1.02 // 从中心到边缘 5°
 const now = () => performance.now(), root = document.documentElement
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
-const flatNow = () => calm.matches || root.hasAttribute('data-still') || root.hasAttribute('data-idle')
+export const flatNow = () => calm.matches || root.hasAttribute('data-still') || root.hasAttribute('data-idle')
 
 // ---- 底板颜色：封面缩成 32×18 取色，挑最主要的色相；明度固定、浓度封顶，字在上面总读得清 ----
 const tones = new Map<string, Promise<[number, number] | null>>()

@@ -1,4 +1,4 @@
-/** 用户空间。tab: home | dynamic | videos | lists[:s<id>|:r<id>] | opus | fav[:<id>] | bangumi | followings | followers */
+/** 用户空间，点进来就是投稿。tab: videos（home 同义） | dynamic | article | lists[:s<id>|:r<id>] | opus | fav[:<id>] | bangumi | followings | followers */
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Empty, ErrorState, HeaderTabs, Page } from '@/ui'
@@ -7,7 +7,6 @@ import { nav } from '@/lib/nav'
 import { useMe } from '@/lib/me'
 import { A, ApiError, api } from './data'
 import { Header } from './Header'
-import { Home } from './Home'
 import { Videos } from './Videos'
 import { Dynamics } from './Dynamics'
 import { ListDetail, Lists } from './Lists'
@@ -17,7 +16,8 @@ import { Bangumi } from './Bangumi'
 import { People } from './People'
 import s from './space.module.css'
 
-export default function Space({ mid, tab = 'home' }: { mid: number; tab?: string }) {
+export default function Space({ mid, tab: asked = 'videos' }: { mid: number; tab?: string }) {
+  const tab = asked === 'home' ? 'videos' : asked
   const me = useMe()
   const self = !!me && me.mid === mid
   const q = useQuery({ queryKey: ['space', 'info', mid], queryFn: () => api.get(A + '/x/space/wbi/acc/info', { mid }, { wbi: true }) })
@@ -39,8 +39,8 @@ export default function Space({ mid, tab = 'home' }: { mid: number; tab?: string
 
   // 关注和粉丝从头图里的数字进，打开时才在顶栏占一格
   const tabs = [
-    { value: 'home', label: '主页' }, { value: 'dynamic', label: '动态' }, { value: 'videos', label: '投稿' }, { value: 'lists', label: '合集' },
-    { value: 'opus', label: '图文' }, { value: 'fav', label: '收藏' }, { value: 'bangumi', label: '追番' },
+    { value: 'videos', label: '投稿' }, { value: 'dynamic', label: '动态' }, { value: 'opus', label: '图文' }, { value: 'article', label: '专栏' },
+    { value: 'lists', label: '合集' }, { value: 'fav', label: '收藏' }, { value: 'bangumi', label: '追番' },
     ...(name === 'followings' ? [{ value: 'followings', label: '关注' }] : name === 'followers' ? [{ value: 'followers', label: '粉丝' }] : []),
   ]
   const coll = name === 'lists' && sub ? { kind: sub[0] as 's' | 'r', id: Number(sub.slice(1)) } : null
@@ -52,14 +52,14 @@ export default function Space({ mid, tab = 'home' }: { mid: number; tab?: string
       {q.data?.silence === 1 && <p className={s.warn}>这个账号正在封禁中</p>}
       <div className={s.body}>
         {name === 'dynamic' ? <Dynamics mid={mid} self={self} />
-          : name === 'videos' ? <Videos mid={mid} self={self} />
           : coll ? <ListDetail key={sub} mid={mid} me={me?.mid ?? 0} {...coll} />
           : name === 'lists' ? <Lists mid={mid} me={me?.mid ?? 0} />
-          : name === 'opus' ? <Opus mid={mid} />
+          : name === 'opus' ? <Opus key="opus" mid={mid} type="dynamic" />
+          : name === 'article' ? <Opus key="article" mid={mid} type="article" />
           : name === 'fav' ? (sub ? <FavoriteFolder key={sub} mid={mid} self={self} id={Number(sub)} /> : <Favorites mid={mid} self={self} />)
           : name === 'bangumi' ? <Bangumi mid={mid} self={self} />
           : name === 'followings' || name === 'followers' ? <People key={name} mid={mid} self={self} me={me?.mid ?? 0} kind={name} />
-          : <Home mid={mid} self={self} me={me?.mid ?? 0} onTab={go} />}
+          : <Videos mid={mid} self={self} />}
       </div>
     </div>
   </Page>

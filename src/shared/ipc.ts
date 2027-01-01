@@ -56,6 +56,8 @@ export interface Settings {
   }
   subtitle: { on: boolean; scale: number; background: number }
   notifyMessages: boolean
+  /** 后台检查新版并下载好，等用户点重启 */
+  autoUpdate: boolean
 }
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark', zoom: 1, closeToTray: true,
@@ -64,6 +66,19 @@ export const DEFAULT_SETTINGS: Settings = {
   danmaku: { on: true, opacity: 0.8, scale: 1, speed: 1, area: 0.5, density: 'normal', top: true, bottom: true, scroll: true, colorful: true, bold: false, weight: 3 },
   subtitle: { on: false, scale: 1, background: 0.6 },
   notifyMessages: true,
+  autoUpdate: true,
+}
+/** 程序更新的状态，主进程推送 update:state */
+export interface UpdateState {
+  /** found = 有新版但还没下载；ready = 安装包已下载并核对过 */
+  phase: 'idle' | 'checking' | 'latest' | 'found' | 'downloading' | 'ready' | 'error'
+  /** 新版本号 */
+  version?: string
+  /** 0..1 */
+  progress?: number
+  /** found 时：能在程序里下载安装；false 只能去发布页 */
+  installable?: boolean
+  error?: string
 }
 
 /** preload 暴露为 window.bili */

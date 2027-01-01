@@ -96,19 +96,6 @@ export function useUpFeed(mid: number) {
   return { ...q, items: useMemo(() => flat(q.data), [q.data]) }
 }
 
-// ---------- 门户：正在直播、常看 ----------
-export interface Portal { live: { mid: number; name: string; face: string; room: number; title: string }[]; ups: (Pin & { fresh: boolean })[] }
-export const usePortal = () => useQuery({
-  queryKey: ['following', 'portal'], staleTime: 60e3, refetchInterval: 3 * 60e3,
-  queryFn: async (): Promise<Portal> => {
-    const d = await api.get(A + '/x/polymer/web-dynamic/v1/portal')
-    return {
-      live: (d?.live_users?.items ?? []).map((x: any) => ({ mid: Number(x.mid), name: x.uname, face: x.face, room: Number(x.room_id), title: x.title })),
-      ups: (d?.up_list ?? []).map((x: any) => ({ mid: Number(x.mid), name: x.uname, face: x.face, fresh: !!x.has_update })),
-    }
-  },
-})
-
 // ---------- 看过的进度 ----------
 /** 最近的历史：bvid → 已看秒数（-1 = 看完） */
 export const useWatched = () => useQuery({

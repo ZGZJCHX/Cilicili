@@ -1,0 +1,4 @@
+/* 左边对齐全站竖轴，不压住右下角的浮动按钮；在消息面板（25）下面 */
+.card { position: absolute; z-index: 20; left: calc(var(--main) + var(--gutter-l)); bottom: var(--inset); display: flex; align-items: center; gap: var(--s2); padding: 8px 8px 8px 16px; border-radius: var(--r-lg); animation: up var(--t-mid) var(--ease); }
+.card span { margin-right: var(--s2); font-weight: 500; font-family: var(--font-title); }
+@keyframes up { from { opacity: 0; transform: translateY(12px); } 24% { opacity: 1; } }

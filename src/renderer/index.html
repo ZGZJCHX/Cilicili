@@ -5,6 +5,17 @@
     <title>哔哩哔哩</title>
     <meta name="referrer" content="no-referrer" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * blob: data:; connect-src * blob: data:; font-src 'self' data: https://s1.hdslb.com; worker-src 'self' blob:; frame-src https:" />
+    <style>
+      /* 启动画面：脚本和样式没到之前就能看到，由 app/boot.ts 收起。主题和缩放由主进程写在 html 上（main.ts 的 serveRenderer），颜色同 tokens.css 的 --bg */
+      html, #boot { background: #111214; } html[data-theme='light'], html[data-theme='light'] #boot { background: #fff; }
+      #boot { position: fixed; z-index: 850; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; -webkit-app-region: drag; user-select: none; }
+      #boot img { display: block; width: 280px; height: 158px; -webkit-user-drag: none; }
+      #boot p { margin: 8px 0 0; color: #9499a0; font: 400 14px/20px 'Microsoft YaHei UI', sans-serif; }
+      /* 深浅色扩散（lib/theme.ts）：关掉自带的淡入淡出 */
+      ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+      /* 换色当场完成，不然扩散到的地方字是半透明的；位移类的过渡照常走 */
+      html[data-theming] *, html[data-theming] *::before, html[data-theming] *::after { transition-property: left, right, top, bottom, translate, scale, opacity !important; }
+    </style>
   </head>
-  <body><div id="root"></div><script type="module" src="./main.tsx"></script></body>
+  <body><div id="boot" role="status"><img src="/loading.gif" width="280" height="158" alt="" /><p>正在拼命加载中...</p></div><div id="root"></div><script type="module" src="./main.tsx"></script></body>
 </html>

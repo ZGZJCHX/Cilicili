@@ -31,17 +31,20 @@ const app = path.join(out, 'resources/app')
 fs.rmSync(app, { recursive: true, force: true, maxRetries: 20, retryDelay: 300 }); fs.mkdirSync(app, { recursive: true })
 fs.cpSync(path.join(root, 'dist'), path.join(app, 'dist'), { recursive: true })
 fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: pkg.name, productName: pkg.productName, version: pkg.version, main: pkg.main }))
+// 自动更新的来源（electron-updater 读它）
+const feed = { provider: 'github', owner: 'ZGZJCHX', repo: 'Cilicili' }
+fs.writeFileSync(path.join(out, 'resources/app-update.yml'), Object.entries({ ...feed, updaterCacheDirName: 'cilicili-updater' }).map(([k, v]) => `${k}: ${v}\n`).join(''))
 if (i < 0) fs.rmSync(path.join(out, 'BiliNeo.exe'), { force: true, maxRetries: 20, retryDelay: 300 }) // 改名前的程序
 console.log('packed ->', exe)
 if (dist) {
   // 安装包：只装给当前用户，不需要管理员；卸载时保留登录和设置
   const conf = path.join(path.dirname(out), 'builder.json'), icon = path.join(root, 'src/renderer/public/icon.ico'), to = path.join(path.dirname(out), 'dist')
   fs.writeFileSync(conf, JSON.stringify({
-    appId: 'neo.bili.desktop', productName: 'Cilicili', electronVersion: version, directories: { output: to }, publish: null,
+    appId: 'neo.bili.desktop', productName: 'Cilicili', electronVersion: version, directories: { output: to }, publish: feed, // 只用来生成 latest.yml，不上传
     win: { icon, target: ['nsis', 'zip'], signAndEditExecutable: false, artifactName: 'Cilicili-${version}-win-x64.${ext}' },
-    nsis: { oneClick: false, perMachine: false, allowElevation: false, allowToChangeInstallationDirectory: true, installerLanguages: ['zh_CN'], language: '2052', shortcutName: 'Cilicili', artifactName: 'Cilicili-${version}-setup.${ext}', installerIcon: icon, uninstallerIcon: icon, deleteAppDataOnUninstall: false, differentialPackage: false },
+    nsis: { oneClick: false, perMachine: false, allowElevation: false, allowToChangeInstallationDirectory: true, installerLanguages: ['zh_CN'], language: '2052', shortcutName: 'Cilicili', artifactName: 'Cilicili-${version}-setup.${ext}', installerIcon: icon, uninstallerIcon: icon, deleteAppDataOnUninstall: false },
   }))
   execFileSync('npx', ['--yes', 'electron-builder@26.18.0', '--win', '--x64', '--prepackaged', `"${out}"`, '--config', `"${conf}"`, '--publish', 'never'], { cwd: root, stdio: 'inherit', shell: true })
   fs.rmSync(conf)
-  console.log(fs.readdirSync(to).filter((f) => /\.(exe|zip)$/.test(f)).map((f) => `${path.join(to, f)}  ${(fs.statSync(path.join(to, f)).size / 2 ** 20).toFixed(0)} MB`).join('\n'))
+  console.log(fs.readdirSync(to).filter((f) => /\.(exe|zip|blockmap|yml)$/.test(f) && !f.startsWith('builder-')).map((f) => `${path.join(to, f)}  ${(fs.statSync(path.join(to, f)).size / 2 ** 20).toFixed(1)} MB`).join('\n'))
 }

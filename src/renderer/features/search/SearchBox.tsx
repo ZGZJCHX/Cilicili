@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Clock, Search, X } from 'lucide-react'
 import { A, api } from '@/lib/api'
 import { openLink, resolveLink } from '@/lib/link'
 import { nav, useRoute } from '@/lib/nav'
 import { cx, IconButton, toast } from '@/ui'
-import { useLens } from '@/ui/glass'
 import { text } from './convert'
 import { addHistory, clearHistory, removeHistory, restoreHistory, setHotOff, useSearchStore } from './store'
 import s from './SearchBox.module.css'
@@ -43,9 +42,8 @@ export default function SearchBox() {
   }, [value, composing])
 
   const typed = value.trim()
-  const idle = !typed
   const suggest = useQuery({
-    queryKey: ['search', 'suggest', term], enabled: open && !!term, staleTime: 5 * 60e3, retry: false,
+    queryKey: ['search', 'suggest', term], enabled: open && !!term, staleTime: 5 * 60e3, retry: false, placeholderData: keepPreviousData,
     queryFn: async (): Promise<string[]> => {
       const r = await window.bili.request({ url: A + '/x/web-interface/suggest', params: { term, highlight: 0 }, referer: H.referer })
       const b = r.body as any
@@ -53,7 +51,7 @@ export default function SearchBox() {
     },
   })
   const hot = useQuery({
-    queryKey: ['search', 'hot'], enabled: open && idle && !hotOff, staleTime: 10 * 60e3, retry: false,
+    queryKey: ['search', 'hot'], enabled: open && !typed && !hotOff, staleTime: 10 * 60e3, retry: false,
     queryFn: async (): Promise<{ keyword: string; name: string }[]> => {
       const d = await api.get(A + '/x/web-interface/wbi/search/square', { limit: 10, platform: 'web' }, { wbi: true, ...H })
       return (d?.trending?.list ?? []).filter((x: any) => !x.goto && !x.uri).map((x: any) => ({ keyword: x.keyword, name: x.show_name || x.keyword }))
@@ -61,6 +59,10 @@ export default function SearchBox() {
   })
 
   const link = typed ? direct(typed) : null
+  // 刚开始打字、第一批联想词还没回来时，历史和热搜先留着，免得整块下拉消失再弹出；之后换词沿用上一批
+  const kept = useRef(false)
+  const idle = !typed || (kept.current && !link && (!term || suggest.isPending || suggest.isPlaceholderData))
+  useEffect(() => { kept.current = open && idle })
   const past = idle ? history.slice(0, 12) : []
   const trending = idle && !hotOff ? hot.data ?? [] : []
   const words = idle || link || !term ? [] : suggest.data ?? []
@@ -101,10 +103,8 @@ export default function SearchBox() {
   const empty = idle ? !past.length && hotOff === false && !hot.isPending && !trending.length : !link && !words.length
   const show = open && !(empty && !(idle && hotOff))
 
-  const field = useRef<HTMLDivElement>(null)
-  useLens(field)
   return <div className={s.box} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}>
-    <div ref={field} className={cx('clear', s.field)}>
+    <div className={cx('clear', s.field)}>
       <Search size={16} />
       <input ref={input} role="combobox" aria-label="搜索" aria-expanded={show} aria-controls="sb-list" aria-activedescendant={active >= 0 ? 'sb-' + active : undefined}
         placeholder="搜索或粘贴链接" spellCheck={false}

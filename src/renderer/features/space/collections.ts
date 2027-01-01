@@ -7,7 +7,7 @@ import { playAll } from './queue'
 export function upTo(mid: number, tab: string) {
   const { stack, index } = useNav.getState()
   const prev = stack[index - 1]?.route
-  if (prev?.name === 'space' && prev.params.mid === mid && (prev.params.tab ?? 'home') === tab) nav.back()
+  if (prev?.name === 'space' && prev.params.mid === mid && (prev.params.tab ?? 'videos') === tab) nav.back()
   else nav.replace('space', { mid, tab })
 }
 
