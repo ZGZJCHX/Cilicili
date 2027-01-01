@@ -27,3 +27,4 @@ try { for (const s of a) { const k = s.split(':', 1)[0], v = s.slice(k.length + 
 } } catch (e) { console.error('ERR', e.message); process.exitCode = 1 }
 if (errs.length) console.log('页面错误:\n' + [...new Set(errs)].slice(0, 12).join('\n'))
 ws.close()
+process.exit() // 窗口关掉后，没等到回应的命令还挂着 60 秒计时器，不退会白等
