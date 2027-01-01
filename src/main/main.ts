@@ -9,6 +9,8 @@ import { getSettings, registerSettings } from './settings'
 import { registerIdle } from './idle'
 import { registerFeatures } from './features/_index'
 import { agentBusy, startAgent } from './agent/server'
+import { QUIET_MARK } from './features/update'
+import { stayHidden, type Quiet } from './features/_update-core'
 import { setupLink } from './agent/link'
 
 // 改名前叫 BiliNeo，有旧数据就接着用
@@ -113,7 +115,7 @@ function openPlayer(route: unknown) {
 }
 const PREFS = () => ({ preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, webviewTag: true, backgroundThrottling: false, spellcheck: false })
 
-function createWindow() {
+function createWindow(hidden = false) {
   const f = path.join(dataDir(), 'window.json')
   const saved = readJson<{ x: number; y: number; width: number; height: number; max: boolean }>(f)
   const ok = saved && screen.getAllDisplays().some(({ workArea: w }) => saved.x < w.x + w.width - 100 && saved.x + saved.width > w.x + 100 && saved.y >= w.y - 20 && saved.y < w.y + w.height - 100)
@@ -126,12 +128,12 @@ function createWindow() {
   })
   if (QUIET) quiet(w)
   setMainWindow(w)
-  if (saved?.max && !QUIET) w.maximize()
-  w.once('ready-to-show', () => (QUIET ? w.showInactive() : w.show()))
+  if (!hidden) { if (saved?.max && !QUIET) w.maximize(); w.once('ready-to-show', () => (QUIET ? w.showInactive() : w.show())) }
+  else if (saved?.max) w.once('show', () => w.maximize()) // maximize 会把窗口亮出来，等用户点开再做
   const save = () => { if (!w.isDestroyed() && !w.isMinimized() && !w.isFullScreen()) writeJson(f, { ...w.getNormalBounds(), max: w.isMaximized() }) }
   w.on('close', (e) => {
     save()
-    if (!QUIET && !quitting && getSettings().closeToTray) { e.preventDefault(); w.webContents.send('push', 'win:hidden'); w.hide() }
+    if ((!QUIET || process.env.BILI_TRAY === '1') && !quitting && getSettings().closeToTray) { e.preventDefault(); w.webContents.send('push', 'win:hidden'); w.hide() }
   })
   w.on('closed', () => setMainWindow(null))
   wire(w)
@@ -227,7 +229,7 @@ else {
     registerFeatures()
     // --agent：由 agent 拉起，只在托盘里待着，不弹窗口
     const background = process.argv.includes('--agent')
-    if (!background) createWindow()
+    if (!background) createWindow(stayHidden(readJson<Quiet>(QUIET_MARK), process.argv, Date.now()))
     createTray(); setupLink(); startAgent()
     log('ready', app.getVersion(), 'electron', process.versions.electron, BRIDGE ? 'bridge' : background ? 'agent' : '')
   }).catch((e) => log('start failed', e))

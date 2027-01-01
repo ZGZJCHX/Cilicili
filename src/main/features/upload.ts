@@ -24,6 +24,8 @@ function view(r: UploadRec): UploadTask {
 const list = () => recs.map(view)
 let pushT: NodeJS.Timeout | null = null, saveT: NodeJS.Timeout | null = null
 const push = () => { pushT ??= setTimeout(() => { pushT = null; emit('upload:changed', list()) }, 250) }
+/** 还有没传完的：自动更新不能在这时重启 */
+export const uploading = () => recs.some((r) => !['done', 'error', 'paused'].includes(r.state))
 const flush = () => { if (saveT) clearTimeout(saveT); saveT = null; try { writeJson(file(), recs) } catch (e) { log('upload save failed', e as Error) } }
 const save = () => { saveT ??= setTimeout(flush, 800); push() }
 

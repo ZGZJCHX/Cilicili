@@ -1,4 +1,5 @@
-/** 自动更新：用 electron-updater（原版客户端也是它）查 GitHub 上的正式版，下载核对好，等用户点“重启更新”。
+/** 自动更新：用 electron-updater（原版客户端也是它）查 GitHub 上的正式版，打开就查、就下。
+ *  下好后三条路都能换上：点“重启更新”；收进托盘后悄悄装好、继续待在托盘；退出时装上。
  *  免安装版只提示，不下载。更新源写在 resources/app-update.yml，由 scripts/pack.mjs 生成 */
 import { app, shell } from 'electron'
 import { CancellationToken, NsisUpdater } from 'electron-updater'
@@ -6,10 +7,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { UpdateState } from '@shared/ipc'
 import type { Feature } from '../feature'
-import { BRIDGE, READONLY, emit, log, mainWindow, playerWindow } from '../context'
+import { BRIDGE, READONLY, emit, log, mainWindow, playerWindow, readJson, writeJson } from '../context'
 import { isIdle } from '../idle'
 import { getSettings, onSettings } from '../settings'
-import { due } from './_update-core'
+import { uploading } from './upload'
+import { agentBusy } from '../agent/server'
+import { due, mayQuiet, type Quiet } from './_update-core'
 
 const PAGE = 'https://github.com/ZGZJCHX/Cilicili/releases'
 /** 测试窗口和没打包的程序不检查 */
@@ -22,7 +25,7 @@ let made: NsisUpdater | null = null
 function updater() {
   if (made) return made
   const u = made = new NsisUpdater()
-  u.autoDownload = false; u.autoInstallOnAppQuit = false // 装到哪由安装包自己从注册表读，就是现在这个目录
+  u.autoDownload = false; u.autoInstallOnAppQuit = true // 装到哪由安装包自己从注册表读，就是现在这个目录
   u.logger = { info: () => {}, warn: (m) => log('update', m), error: () => {} } // 出错由 run() 统一记
   u.on('error', (e) => { if (installing) log('update install', e) }) // 其余时候同一个错误会从 Promise 抛出来
   u.on('download-progress', (p) => { moved = Date.now(); const v = p.percent / 100; if (v - sent < .01) return; sent = v; set({ phase: 'downloading', version: found, progress: v }) })
@@ -68,8 +71,22 @@ function run(fn: () => Promise<void>) {
     if (ready) rest(); else set({ phase: 'error', version: found, error: human(e) })
   }).finally(() => { last = Date.now(); running = null }))
 }
-/** 开着播放窗口、或正在给前台程序让路时，后台不下载，免得抢网速 */
-const busy = () => isIdle() || !!playerWindow()?.isVisible()
+/** 给前台程序（多半是游戏）让路时不下载。放着视频照样下：有 blockmap，只下变化的部分 */
+const busy = () => isIdle()
+/** 退出时装不装：下好了、文件还在才装。Windows 关机时 Electron 不发 quit，不会装到一半断电 */
+const arm = () => { const ok = !!ready && fs.existsSync(file); if (made) made.autoInstallOnAppQuit = ok; if (ok && !installing) { installing = true; log('update on quit', ready) } }
+/** 放系统临时目录：安装包经资源管理器拉起新版，环境变量和数据目录都可能不同 */
+export const QUIET_MARK = path.join(app.getPath('temp'), 'cilicili-update.json')
+/** 在托盘里、没在播、没有上传和 agent 任务、也没有写到一半的字，就悄悄装好，再点开就是新版 */
+const resting = () => { const w = mainWindow(); return !!w && !w.isVisible() && !playerWindow()?.isVisible() && isIdle() && !uploading() && !agentBusy() }
+const DRAFT = `[...document.querySelectorAll('textarea,input:not([type=checkbox],[type=radio],[type=range]),[contenteditable=true]')].some((e) => !/[搜找]|集数/.test(e.placeholder ?? '') && (e.value ?? e.textContent).trim())`
+async function quietly() {
+  if (!ready || installing || !getSettings().autoUpdate || !resting() || !fs.existsSync(file) || !mayQuiet(readJson<Quiet>(QUIET_MARK), ready, Date.now())) return
+  for (const w of [mainWindow(), playerWindow()]) if (w && await w.webContents.executeJavaScript(DRAFT).catch(() => true)) return
+  if (!ready || installing || !resting()) return
+  writeJson(QUIET_MARK, { version: ready, at: Date.now() } satisfies Quiet)
+  installing = true; log('update in tray', ready); updater().quitAndInstall(true, true)
+}
 
 export default {
   name: 'update',
@@ -87,13 +104,17 @@ export default {
     if (OFF) return
     const started = Date.now()
     // 由 agent 在后台拉起时没有窗口，不查；用户打开窗口后照常
-    const tick = async () => {
+    const tick = async (opened = false) => {
       if (!getSettings().autoUpdate || !mainWindow() || running) return
-      if (due({ now: Date.now(), started, last, failed })) await run(check)
+      if (due({ now: Date.now(), started, last, failed, opened })) await run(check)
       if (getSettings().autoUpdate && found && !ready && !failed && installed() && !busy()) await run(() => fetchNew(false))
+      await quietly()
     }
-    setTimeout(tick, 31e3)
-    setInterval(tick, 30e3).unref() // 查不查由 due() 管；勤看一眼，是为了让路或播放一结束就接着下载
+    setTimeout(() => void tick(), 3.5e3)
+    app.on('before-quit', arm)
+    app.on('browser-window-focus', () => { if (Date.now() - started > 3.5e3) void tick(true) }) // 从托盘点开就接着查、接着下
+    app.on('browser-window-created', (_e, w) => w.on('hide', () => setTimeout(() => void quietly(), 3e3))) // 等让路状态先定下来（2 秒）
+    setInterval(() => void tick(), 30e3).unref() // 查不查由 due() 管；勤看一眼，是为了让路或播放一结束就接着下载
     let auto = getSettings().autoUpdate
     onSettings((s) => {
       if (s.autoUpdate === auto) return

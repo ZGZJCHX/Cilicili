@@ -85,7 +85,7 @@ function About() {
   const { readonly } = window.bili.env, auto = useSettings((x) => x.autoUpdate)
   return <Group title="关于">
     <Version />
-    <Toggle title="自动更新" hint="在后台下载新版，由你决定什么时候重启" on={auto} onChange={(v) => set({ autoUpdate: v })} />
+    <Toggle title="自动更新" hint="打开时下载新版，关掉窗口后装好，再打开就是新版" on={auto} onChange={(v) => set({ autoUpdate: v })} />
     {readonly && <Row title="测试模式" hint="写操作都会被拦截" />}
     <Row title="AI 助手" hint="让 Claude 等助手查视频、字幕、评论和私信，只读"><Button small icon={<Copy size={15} />} onClick={() => window.bili.invoke<string>('agent:config').then((t) => window.bili.clipboard.writeText(t)).then(() => toast('已复制 MCP 配置'), toastError)}>复制 MCP 配置</Button></Row>
     <Row title="日志"><Button small icon={<FolderOpen size={15} />} onClick={() => window.bili.invoke('settings:openLogs').catch(toastError)}>打开日志目录</Button></Row>
