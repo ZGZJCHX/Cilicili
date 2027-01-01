@@ -32,12 +32,12 @@ function Ready() {
   useEffect(() => { if (page) void window.bili.store.get<string>(SKIP).then((v) => v && close(v)) }, [page])
   // 设置页“通用”里已经有同一个按钮
   const here = route.name === 'settings' && (route.params.section ?? 'general') === 'general'
-  const loading = u.phase === 'downloading', broken = u.phase === 'error' && !!u.version
-  if (!(u.phase === 'ready' || page || loading || broken) || here || closed === u.version) return null
-  const act = page ? UPDATE.page : broken ? { label: '重试', run: UPDATE.found.run } : loading ? null : UPDATE.ready, done = () => { close(u.version); if (page) void window.bili.store.set(SKIP, u.version).catch(() => {}) }
+  const loading = u.phase === 'downloading', broken = u.phase === 'error' && !!u.version, key = page ? u.version : u.phase + u.version
+  if (!(u.phase === 'ready' || page || loading || broken) || here || closed === key) return null
+  const act = page ? UPDATE.page : broken ? { label: '重试', run: UPDATE.found.run } : loading ? null : UPDATE.ready, done = () => { close(key); if (page) void window.bili.store.set(SKIP, u.version).catch(() => {}) }
   return <div className={cx('float', s.card)} role="status">
     <span className="num">{page ? `有新版 ${u.version}` : loading ? `正在下载新版 ${u.version}　${Math.floor((u.progress ?? 0) * 100)}%` : broken ? `新版 ${u.version} 没下载完` : `新版 ${u.version} 已准备好`}</span>
-    {act && <Button small onClick={() => { if (page) done(); act.run().catch(toastError) }}>{act.label}</Button>}
+    {act && <Button small kind="primary" onClick={() => { if (page) done(); act.run().catch(toastError) }}>{act.label}</Button>}
     <IconButton small label="以后再说" onClick={done}><X size={16} /></IconButton>
   </div>
 }

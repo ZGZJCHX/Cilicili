@@ -9,7 +9,7 @@ import { getSettings, registerSettings } from './settings'
 import { registerIdle } from './idle'
 import { registerFeatures } from './features/_index'
 import { agentBusy, startAgent } from './agent/server'
-import { QUIET_MARK } from './features/update'
+import { QUIET_MARK, waitInstall } from './features/update'
 import { stayHidden, type Quiet } from './features/_update-core'
 import { setupLink } from './agent/link'
 
@@ -217,7 +217,8 @@ function createTray() {
   tray.on('click', show)
 }
 
-if (!app.requestSingleInstanceLock()) app.quit()
+if (waitInstall()) app.exit()
+else if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', (_e, argv) => { if (!argv.includes('--agent')) show() })
   app.on('before-quit', () => { quitting = true })

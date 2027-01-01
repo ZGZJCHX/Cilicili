@@ -76,7 +76,7 @@ function Version() {
   const u = useUpdate(), act = UPDATE[u.phase === 'found' && !u.installable ? 'page' : u.phase]
   const text = { idle: '', checking: '正在检查', latest: '已是最新', found: `有新版 ${u.version}`, downloading: `正在下载 ${u.version}，${Math.floor((u.progress ?? 0) * 100)}%`, ready: `新版 ${u.version} 已准备好`, error: u.error }[u.phase]
   return <Row title={<>版本 <span className="num selectable">{window.bili.env.version}</span></>} hint={text && <span className="num" role="status">{text}</span>}>
-    <Button small busy={u.phase === 'checking'} disabled={u.phase === 'downloading'} onClick={() => act.run().catch(toastError)}>{act.label}</Button>
+    <Button small kind={u.phase === 'ready' || u.phase === 'found' ? 'primary' : undefined} busy={u.phase === 'checking'} disabled={u.phase === 'downloading'} onClick={() => act.run().catch(toastError)}>{act.label}</Button>
   </Row>
 }
 

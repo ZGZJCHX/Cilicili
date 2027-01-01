@@ -3,6 +3,7 @@
  *  免安装版只提示，不下载。更新源写在 resources/app-update.yml，由 scripts/pack.mjs 生成 */
 import { app, shell } from 'electron'
 import { CancellationToken, NsisUpdater } from 'electron-updater'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { UpdateState } from '@shared/ipc'
@@ -12,7 +13,7 @@ import { isIdle } from '../idle'
 import { getSettings, onSettings } from '../settings'
 import { uploading } from './upload'
 import { agentBusy } from '../agent/server'
-import { due, mayQuiet, type Quiet } from './_update-core'
+import { WAITED, due, mayQuiet, midInstall, type Quiet } from './_update-core'
 
 const PAGE = 'https://github.com/ZGZJCHX/Cilicili/releases'
 /** 测试窗口和没打包的程序不检查 */
@@ -74,9 +75,18 @@ function run(fn: () => Promise<void>) {
 /** 给前台程序（多半是游戏）让路时不下载。放着视频照样下：有 blockmap，只下变化的部分 */
 const busy = () => isIdle()
 /** 退出时装不装：下好了、文件还在才装。Windows 关机时 Electron 不发 quit，不会装到一半断电 */
-const arm = () => { const ok = !!ready && fs.existsSync(file); if (made) made.autoInstallOnAppQuit = ok; if (ok && !installing) { installing = true; log('update on quit', ready) } }
+const arm = () => { const ok = !!ready && fs.existsSync(file); if (made) made.autoInstallOnAppQuit = ok; if (ok && !installing) { installing = true; mark(); log('update on quit', ready) } }
 /** 放系统临时目录：安装包经资源管理器拉起新版，环境变量和数据目录都可能不同 */
 export const QUIET_MARK = path.join(app.getPath('temp'), 'cilicili-update.json')
+const mark = () => { try { writeJson(QUIET_MARK, { version: ready!, at: Date.now(), file } satisfies Quiet) } catch (e) { log('update mark', e as Error) } }
+/** 启动最先调用。正在装新版就返回 true，由一个小进程等安装包结束再打开，这边直接退出；不然旧版开一下就被关掉，像闪退 */
+export function waitInstall() {
+  const q = app.isPackaged ? readJson<Quiet>(QUIET_MARK) : null
+  if (!midInstall(q, app.getVersion(), process.argv, Date.now())) return false
+  const ps = `for($i=0; $i -lt 80 -and (Get-Process | Where-Object { $_.Path -eq $env:CILI_SETUP }); $i++) { Start-Sleep -Milliseconds 300 }; Start-Process $env:CILI_EXE -ArgumentList '${WAITED}'`
+  spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { detached: true, windowsHide: true, stdio: 'ignore', cwd: app.getPath('temp'), env: { ...process.env, CILI_SETUP: q!.file, CILI_EXE: process.execPath } }).unref()
+  return true
+}
 /** 在托盘里、没在播、没有上传和 agent 任务、也没有写到一半的字，就悄悄装好，再点开就是新版 */
 const resting = () => { const w = mainWindow(); return !!w && !w.isVisible() && !playerWindow()?.isVisible() && isIdle() && !uploading() && !agentBusy() }
 const DRAFT = `[...document.querySelectorAll('textarea,input:not([type=checkbox],[type=radio],[type=range]),[contenteditable=true]')].some((e) => !/[搜找]|集数/.test(e.placeholder ?? '') && (e.value ?? e.textContent).trim())`
@@ -84,7 +94,7 @@ async function quietly() {
   if (!ready || installing || !getSettings().autoUpdate || !resting() || !fs.existsSync(file) || !mayQuiet(readJson<Quiet>(QUIET_MARK), ready, Date.now())) return
   for (const w of [mainWindow(), playerWindow()]) if (w && await w.webContents.executeJavaScript(DRAFT).catch(() => true)) return
   if (!ready || installing || !resting()) return
-  writeJson(QUIET_MARK, { version: ready, at: Date.now() } satisfies Quiet)
+  mark()
   installing = true; log('update in tray', ready); updater().quitAndInstall(true, true)
 }
 
