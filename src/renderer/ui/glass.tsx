@@ -1,6 +1,6 @@
 /** 液态玻璃的边缘折射。带全局 class `clear`、`float` 的元素自动就有，页面不用写任何代码。
  *  一块玻璃分两部分：靠边 6–20px 是折射带，取的是玻璃里面的画面，所以贴边那圈是翻过来的、压扁的倒影；中间是均匀的磨砂，糊多少由 --soft 定，字压在上面读得清。
- *  带宽、往里取多远、怎么衰减，都是照 iOS 26 录屏拿“有玻璃”和“没玻璃”的同一块画面对出来的（2027-01-02）。没有彩边，棱上也不额外提亮。
+ *  带宽、往里取多远、怎么衰减，都是照 iOS 26 录屏拿“有玻璃”和“没玻璃”的同一块画面对出来的（2027-01-02）。没有彩边。亮边和暗边在 tokens.css 的 --rim、--rim-pink。
  *  只在出现和尺寸变化时算；元素和背后都不动时没有任何重绘。--lens 没好之前 base.css 先用普通模糊顶着。
  *  位移图做法参考 kube.io/blog/liquid-glass-css-svg 和 github.com/archisvaze/liquid-glass，没有搬代码。 */
 import { IS_PLAYER } from '@/lib/nav'
@@ -35,14 +35,15 @@ function tile(r: number, bezel: number, fade: number, /** 位移从边上到里�
 }
 const defsNode = () => { if (!defs) { defs = make('svg', { 'aria-hidden': 'true', style: 'position:absolute;width:0;height:0;overflow:hidden' }); document.body.append(defs) } return defs }
 const put = (e: SVGElement, a: Record<string, number>) => { for (const k in a) if (e.getAttribute(k) !== String(a[k])) e.setAttribute(k, String(a[k])) }
-type RGB = [number, number, number]
-/** 按明暗换色：暗处变成 a，亮处变成 b；lo、hi 是对应的亮度，lo > hi 就是反过来 */
-const ramp = (a: RGB, b: RGB, lo = 0, hi = 1, /** 原来的颜色留多少：头像飞过时还认得出 */ hue = 0) => a.map((v, i) => { const k = (b[i] - v) / 255 / (hi - lo) - hue; return [.3 * k + (i === 0 ? hue : 0), .59 * k + (i === 1 ? hue : 0), .11 * k + (i === 2 ? hue : 0), 0, v / 255 - lo * (k + hue)].map((x) => +x.toFixed(4)).join(' ') }).join(' ') + ' 0 0 0 0 1'
-/** 有色玻璃的两头：背后暗就深一点，背后亮就浅一点，色相不变。元素自己的底色再盖在上面，决定透出多少。
- *  浅色主题背后多半是白的，亮端要压住，不然整颗被冲淡；深浅两边合出来都落在 #fb7299 附近 */
-const DYE: Record<'dark' | 'light', [RGB, RGB]> = { dark: [[224, 62, 110], [255, 170, 198]], light: [[186, 42, 92], [253, 124, 164]] }
+/** 有色玻璃的颜色照 iOS 锁屏时钟量的：红 ×0.772+82.6，绿 ×0.98，蓝 ×0.888+30，背后的明暗原样留着，所以折射带看得出来，边才有厚度。
+ *  原生只在中等明暗的壁纸上量过；页面可能全黑或全白，中间那块把背后收进量过的范围（TAME），靠边一圈收得少（EDGE），于是素底上边也比中间深或浅一圈 */
+/** 红绿蓝各自的斜率和起点，并进下面的调色表里一步算完：多一步滤镜，滚动时显卡占用就多几个百分点 */
+const DYE = [[.772, .324], [.98, .002], [.888, .118]]
+/** 粉玻璃的取样范围每边比自己大一圈（base.css 的 .dye::before 同一个数）：原生的边上映着玻璃外面的东西，只取里面会发闷 */
+const OUT = 24
+const TAME = ['.45 .455 .47 .52 .65 .675 .68', '.35 .355 .38 .5 .565 .57 .575', '.41 .415 .43 .51 .62 .63 .635'], EDGE = ['.22 .29 .38 .5 .66 .8 .88', '.14 .21 .31 .44 .6 .74 .8', '.18 .26 .35 .47 .63 .77 .84']
 /** 空滤镜加上拼好的位移图（结果叫 m）。size 只挪八张小图 */
-function frame(t: Tile, r: number) {
+function frame(t: Tile, r: number, /** 滤镜比玻璃每边多出多少 */ out: number) {
   // 滤镜区域正好等于元素，尺寸变了要在同一帧里跟着改（见 ro），否则多出来的部分会整块缺掉
   const id = 'lens' + ++seq, f = make('filter', { id, x: 0, y: 0, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })
   const imgs = t.href.map((href, i) => make('feImage', { href, preserveAspectRatio: 'none', result: 'p' + i })), merge = make('feMerge', { result: 'm' })
@@ -50,21 +51,21 @@ function frame(t: Tile, r: number) {
   f.append(make('feFlood', { 'flood-color': 'rgb(128,128,0)', result: 'n' }), ...imgs, merge)
   return { id, f, size(w: number, h: number) {
     const X = [0, r, w - r], Y = [0, r, h - r], W = [r, w - 2 * r, r], H = [r, h - 2 * r, r]
-    put(f, { width: w, height: h })
+    put(f, { width: w + 2 * out, height: h + 2 * out })
     // 正好是胶囊时中间那段宽或高为 0：feImage 的 0 会被当成“整块”，挪到外面去
-    PARTS.forEach(([x, y], i) => put(imgs[i], W[x] > 0 && H[y] > 0 ? { x: X[x], y: Y[y], width: W[x], height: H[y] } : { x: -9, y: -9, width: 1, height: 1 }))
+    PARTS.forEach(([x, y], i) => put(imgs[i], W[x] > 0 && H[y] > 0 ? { x: X[x] + out, y: Y[y] + out, width: W[x], height: H[y] } : { x: -9, y: -9, width: 1, height: 1 }))
   } }
 }
 /** 一块玻璃一份滤镜：改大小只挪里面八张小图，不重新解码、不换 id，所以拖窗口、增减行时折射一直在 */
-function lens(w: number, h: number, r: number, soft: number, lift: number, dye: '' | 'dark' | 'light', old?: Lens): Lens {
+function lens(w: number, h: number, r: number, soft: number, lift: number, dye: boolean, old?: Lens): Lens {
   // 小玻璃的带宽固定 10，不随大小变；面板宽一些。粉的最窄最陡。棱宽不超过圆角，否则四角会折出硬线
   const side = Math.min(w, h), thick = soft > 8, pow = dye ? 2 : thick ? 3 : 2.8
-  const bezel = Math.max(2, Math.round(Math.min(r, dye ? Math.min(7, side * .2) : thick ? Math.min(20, Math.max(10, side * .13)) : Math.min(10, side * .3)))), bend = Math.round(dye ? Math.min(40, side * .9) : thick ? Math.min(40, side * .5) : Math.min(17, side * .35)), fade = thick ? Math.min(r, bezel * 1.5) : bezel
+  const bezel = Math.max(2, Math.round(Math.min(r, dye ? Math.min(6, side * .22) : thick ? Math.min(20, Math.max(10, side * .13)) : Math.min(10, side * .3)))), bend = Math.round(dye ? Math.min(47, side + OUT - 4) : thick ? Math.min(40, side * .5) : Math.min(17, side * .35)), fade = thick ? Math.min(r, bezel * 1.5) : bezel
   const key = [r, bezel, fade, bend, soft, lift, dye].join()
   if (old?.key === key) { old.size(w, h); return old }
   const at = spare.findIndex((x) => x.key === key); if (at >= 0) { const x = spare.splice(at, 1)[0]; x.size(w, h); return x }
   const t = tile(r, bezel, fade, pow)
-  const { id, f, size } = frame(t, r)
+  const { id, f, size } = frame(t, r, dye ? OUT : 0)
   // 模糊会把区域外的透明卷进来，最后把 alpha 补回 1
   const solid = '1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1', bent = (from: string) => make('feDisplacementMap', { in: from, in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' })
   // 面板棱上的提亮（菜单底下压得暗，不提的话弯折看不见）：本色只加到 1.1，其余按明暗加白。整条乘上去会把蓝冲成青
@@ -73,8 +74,9 @@ function lens(w: number, h: number, r: number, soft: number, lift: number, dye: 
   const over = (top: string, a: number, b: number, base: string, result: string) => [
     make('feColorMatrix', { in: 'm', type: 'matrix', values: `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${a} 0 ${b}`, result: 'k' }), make('feComposite', { in: top, in2: 'k', operator: 'in', result: 'e' }), make('feMerge', { result }),
   ].map((e, i) => { if (i === 2) e.append(make('feMergeNode', { in: base }), make('feMergeNode', { in: 'e' })); return e })
-  // 有色玻璃照锁屏时钟：背后先糊匀，再折边，最后按明暗换色。先糊后染，所以整块匀净没有碎斑，又跟着背后明暗走
-  if (dye) f.append(make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft, result: 'mid' }), bent('mid'), make('feGaussianBlur', { stdDeviation: .4 }), make('feColorMatrix', { type: 'matrix', values: ramp(...DYE[dye], .06, .86, .14) }))
+  const tame = (t: string[], result: string) => { const e = make('feComponentTransfer', { in: 'bent', result }); t.forEach((v, i) => e.append(make('feFunc' + 'RGB'[i], { type: 'table', tableValues: v.split(' ').map((x) => +(+x * DYE[i][0] + DYE[i][1]).toFixed(4)).join(' ') }))); return e }
+  // 有色玻璃：背后先糊匀，再折边，最后染色。先糊后染，所以整块匀净没有碎斑，又跟着背后明暗走
+  if (dye) f.append(make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft, result: 'mid' }), bent('mid'), tame(EDGE, 'edge'), tame(TAME, 'core'), ...over('edge', 1.1, 0, 'core', 'both'))
   else if (!thick) f.append(bent('SourceGraphic'), make('feGaussianBlur', { stdDeviation: soft }), make('feColorMatrix', { type: 'matrix', values: solid }))
   // 面板上要读长文字，中间糊得重；从边上的清楚到中间多垫一层半糊的，否则像框里套框
   else f.append(
@@ -96,7 +98,7 @@ function fit(e: HTMLElement) {
   if (!e.isConnected) { ro.unobserve(e); worn.delete(e); e.style.removeProperty('--lens'); keep(at.lens); return }
   if (w < 8 || h < 8) return
   const st = getComputedStyle(e), num = (k: string, d: number) => parseFloat(st.getPropertyValue(k)) || d, r = Math.max(2, Math.floor(Math.min(parseFloat(st.borderTopLeftRadius) || 0, w / 2, h / 2)))
-  const was = at.lens, x = at.lens = lens(w, h, r, num('--soft', 3), num('--lift', 1.5), e.classList.contains('dye') ? (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') : '', was), use = () => { if (at.lens === x && e.isConnected) e.style.setProperty('--lens', `url(#${x.id})`) }
+  const was = at.lens, x = at.lens = lens(w, h, r, num('--soft', 3), num('--lift', 1.5), e.classList.contains('dye'), was), use = () => { if (at.lens === x && e.isConnected) { e.style.setProperty('--lens', `url(#${x.id})`); if (e.classList.contains('dye')) { e.style.setProperty('--round', r + 'px'); e.style.setProperty('--bare', 'var(--dye)') } } }
   if (x === was && x.t.ready) return
   if (was && was !== x) keep(was)
   // 贴图没好之前先用普通模糊

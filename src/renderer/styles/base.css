@@ -27,7 +27,7 @@ h1, h2, h3, h4, b, strong, .title { font-family: var(--font-title); font-weight:
 /* 折射由 ui/glass.tsx 挂上来（--lens，里面已经含模糊）；--soft 是中间磨砂的程度。不往下继承，免得里面的玻璃用错外面的 */
 @property --lens { syntax: '*'; inherits: false; }
 /* 清玻璃：顶栏胶囊、浮动按钮。内容从下面穿过；只放图标和短标签 */
-.clear { background: var(--mat-clear); --soft: 2.2; backdrop-filter: var(--lens, blur(calc(var(--soft) * 1px))) var(--tone-clear); box-shadow: var(--clear-shadow); border-radius: var(--r-full); --text-2: #f0f2f4; --text-3: #f0f2f4; --bad: #ffb4ad; --bad-text: #ffb4ad; }
+.clear { background: var(--mat-clear); --soft: 1.75; backdrop-filter: var(--lens, blur(calc(var(--soft) * 1px))) var(--tone-clear); box-shadow: var(--clear-shadow); border-radius: var(--r-full); --text-2: #f0f2f4; --text-3: #f0f2f4; --bad: #ffb4ad; --bad-text: #ffb4ad; }
 /* 厚玻璃（消息、菜单、弹窗、提示、下拉）：压在白色封面上也要读得清 */
 .float { background: var(--mat-float); --soft: 18; backdrop-filter: var(--lens, blur(calc(var(--soft) * 1px))) var(--tone-float); border: 0; box-shadow: var(--shadow); }
 /* 玻璃上的次要字提亮，控件底改半透明：玻璃不叠玻璃 */
@@ -40,7 +40,11 @@ h1, h2, h3, h4, b, strong, .title { font-family: var(--font-title); font-weight:
 /* 淡粉玻璃：直播间里自己的发言。侧栏当前项和自己发的消息用 --tint-strong */
 .tint { background: var(--tint); box-shadow: var(--tint-rim); }
 /* 有色玻璃：压在画面上的粉色按钮。背后的明暗由滤镜换成同一种粉的深浅（ui/glass.tsx 的 DYE），自己的粉盖在上面；按下时盖得薄，背后的图案透出来，整块也亮一截 */
-.dye { --soft: 8; --dye: #fb729933; background: var(--dye); backdrop-filter: var(--lens, blur(8px)); box-shadow: var(--dye-shadow); color: #fff; text-shadow: var(--on-tint-shade); transition: background-color var(--t-mid) var(--ease), scale var(--t-spring) var(--spring), box-shadow var(--t-mid); } .dye:hover { --dye: #ff8fb040; } .dye[data-down] { --dye: #ff9dba14; scale: 1.1; }
+:where(.dye) { position: relative; }
+/* 玻璃本体画在比自己大一圈的伪元素上再裁回来，这样边上能映出外面的画面。24px 和 glass.tsx 的 OUT 是同一个数 */
+.dye::before { --lens: inherit; content: ''; position: absolute; z-index: -1; inset: -24px; clip-path: inset(24px round var(--round, 999px)); background: var(--bare); backdrop-filter: var(--lens, blur(10.7px)); pointer-events: none; transition: background-color var(--t-mid) var(--ease); }
+/* 边要压在玻璃上面，所以单独一层 */ .dye::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; box-shadow: var(--rim-pink); pointer-events: none; }
+.dye { --soft: 10.7; --dye: #fff0; /* 滤镜没好之前先用实底 */ --bare: var(--pink); isolation: isolate; box-shadow: var(--dye-shadow); color: #fff; text-shadow: var(--on-tint-shade); transition: scale var(--t-spring) var(--spring), box-shadow var(--t-mid); } .dye:hover { --dye: #ffffff1a; } .dye[data-down] { --dye: #ffffff26; scale: 1.1; }
 /* 飞行中的选中块（ui/glass.tsx）。这时选中项先当没选中画，被镜片盖住才变色；land 是刚落地，样子已经换好，只是不许过渡 */
 [data-fly] :is([aria-current]:not([aria-current='false']), [aria-selected='true'], [aria-pressed='true']) { transition: none !important; }
 [data-fly=''] :is([aria-current]:not([aria-current='false']), [aria-selected='true'], [aria-pressed='true']) { background: none !important; box-shadow: none !important; color: var(--text-2) !important; text-shadow: none !important; } [data-fly=''] > [data-plate] { opacity: 0; }
@@ -51,9 +55,9 @@ h1, h2, h3, h4, b, strong, .title { font-family: var(--font-title); font-weight:
 /* 按下时从触点亮起（ui/glass.tsx 临时放进来） */
 .lit { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(circle var(--d) at var(--x) var(--y), #ffffff4d, var(--far, #ffffff07)); } [data-theme='light'] .lit { background: radial-gradient(circle var(--d) at var(--x) var(--y), #ffffffb3, var(--far, #ffffff12)); } nav.glass .lit { --far: #fff0; } /* 粉玻璃的光带一点粉，白光会发灰 */ :root .dye .lit, :root [data-tint] .lit { background: radial-gradient(circle calc(var(--d) * 2) at var(--x) var(--y), #ffc4d78c, #ffa3bf26); z-index: -1; }
 /* 视频上的浮层（播放窗口，data-video）和玻璃里面再弹出的玻璃：实底加边缘光影，不做实时模糊 */
-html[data-idle] .dye { background: #fb7299; backdrop-filter: none; }
+html[data-idle] .dye { background: var(--tint-strong); } html[data-idle] .dye::before { display: none; }
 html[data-idle] :is(.float, .clear), html[data-video] .float, .float .float { background: var(--mat-rest); backdrop-filter: none; }
-@media (prefers-reduced-transparency: reduce) { :root, [data-theme] { --glow: 0; --rim: inset 0 0 0 .5px var(--line-strong); --rim-chip: var(--rim); --rim-quiet: var(--rim); --tint-strong: #fb7299; --tint-say: #fb7299; --rim-pink: 0 0 #0000; } .dye { background: #fb7299; backdrop-filter: none; } :is(html, [data-theme]) :is(.float, .clear, .glass) { background: var(--mat-rest); backdrop-filter: none; } }
-@media (prefers-contrast: more) { :root, [data-theme] { --glow: 0; --rim: inset 0 0 0 .5px var(--line-strong); --rim-chip: var(--rim); --rim-quiet: var(--rim); --tint-strong: #fb7299; --tint-say: #fb7299; --rim-pink: 0 0 #0000; --text-2: var(--text); --text-3: var(--text-2); --line: var(--line-strong); --glass-line: var(--line-strong); } .dye { background: #fb7299; backdrop-filter: none; } :is(html, [data-theme]) :is(.float, .clear, .glass) { background: var(--mat-rest); backdrop-filter: none; outline: 1px solid var(--line-strong); outline-offset: -1px; } }
+@media (prefers-reduced-transparency: reduce) { :root, [data-theme] { --glow: 0; --rim: inset 0 0 0 .5px var(--line-strong); --rim-chip: var(--rim); --rim-quiet: var(--rim); --tint-strong: #fb7299; --tint-say: #fb7299; --rim-pink: 0 0 #0000; } .dye { background: #fb7299; } .dye::before { display: none; } :is(html, [data-theme]) :is(.float, .clear, .glass) { background: var(--mat-rest); backdrop-filter: none; } }
+@media (prefers-contrast: more) { :root, [data-theme] { --glow: 0; --rim: inset 0 0 0 .5px var(--line-strong); --rim-chip: var(--rim); --rim-quiet: var(--rim); --tint-strong: #fb7299; --tint-say: #fb7299; --rim-pink: 0 0 #0000; --text-2: var(--text); --text-3: var(--text-2); --line: var(--line-strong); --glass-line: var(--line-strong); } .dye { background: #fb7299; } .dye::before { display: none; } :is(html, [data-theme]) :is(.float, .clear, .glass) { background: var(--mat-rest); backdrop-filter: none; outline: 1px solid var(--line-strong); outline-offset: -1px; } }
 /* 让路 data-idle：所有窗口都不在前台且没在播；安静 data-still：只是本窗口不在前台且自己没在播。动画直接到终点，不停在半路 */
 html[data-idle] *, html[data-idle] *::before, html[data-idle] *::after, html[data-still] *, html[data-still] *::before, html[data-still] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } /* 例外：.01ms 等于关掉动画 */
