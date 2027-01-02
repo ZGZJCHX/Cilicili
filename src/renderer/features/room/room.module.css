@@ -36,7 +36,7 @@
 .off h2 { font-size: var(--fs-xl); line-height: var(--lh-xl); } .off p { color: var(--text-3); }
 .off h3 { font-size: var(--fs-lead); line-height: var(--lh-lead); margin-bottom: var(--s3); }
 
-.chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0 12px 12px; border-radius: var(--r-lg); overflow: hidden; background: var(--mat-inspector); box-shadow: var(--rim-lg); }
+.chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0 12px 12px; border-radius: var(--r-lg); overflow: hidden; background: var(--mat-inspector); box-shadow: var(--rim); }
 .chat[hidden], .chatBody[hidden] { display: none; }
 .info { padding: 12px 16px 0; }
 .upRow { display: flex; align-items: center; gap: 12px; }

@@ -4,7 +4,7 @@
 .stage > * { height: 100%; } .stage > :not(.locked) > :first-child { height: calc(100% - 48px); max-height: none; aspect-ratio: auto; margin: 0; }
 .unfold { position: absolute; right: 24px; top: 12px; z-index: 5; border-radius: var(--r-full); background: #0008; opacity: 0; transition: opacity var(--t-fast); } .unfold button { color: #fff; } .wrap:hover .unfold, .unfold:focus-within { opacity: 1; }
 /* 右侧面板是一整块玻璃，颜色来自外壳铺在窗口后面的封面，不做实时模糊 */
-.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0 12px 12px; border-radius: var(--r-lg); overflow: hidden; background: var(--mat-inspector); box-shadow: var(--rim-lg); } .wrap[data-wide] .panel { display: none; }
+.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0 12px 12px; border-radius: var(--r-lg); overflow: hidden; background: var(--mat-inspector); box-shadow: var(--rim); } .wrap[data-wide] .panel { display: none; }
 .phead { flex: none; display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 8px 0 16px; }
 .phead h2 { font-size: var(--fs-lead); line-height: var(--lh-lead); } .phead small { margin-left: 6px; color: var(--text-3); font: 400 var(--fs-xs)/var(--lh-xs) var(--font); }
 .wrap[data-both] .phead { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 0; } .wrap[data-both] .phead h2 { padding-left: 16px; } .wrap[data-both] .phead button { position: absolute; right: 8px; top: 10px; } .wrap[data-both] .pbody { display: grid; grid-template-columns: 1fr 1fr; } .wrap[data-both] .pbody > * { min-height: 0; min-width: 0; }

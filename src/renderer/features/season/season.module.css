@@ -8,7 +8,7 @@
 .unfold { position: absolute; right: 24px; top: 12px; z-index: 5; border-radius: var(--r-full); background: #0008; opacity: 0; transition: opacity var(--t-fast); }
 .unfold button { color: #fff; }
 .wrap:hover .unfold, .unfold:focus-within { opacity: 1; }
-.side { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0 12px 12px; border-radius: var(--r-lg); overflow: hidden; background: var(--mat-inspector); box-shadow: var(--rim-lg); }
+.side { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0 12px 12px; border-radius: var(--r-lg); overflow: hidden; background: var(--mat-inspector); box-shadow: var(--rim); }
 .wrap[data-wide] .side { display: none; }
 .phead { flex: none; display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 8px 0 16px; }
 /* 面板滚动条占 6，内容左右都离面板边 16，选集的选中块左右都是 10 */ .pbody { position: relative; flex: 1; min-height: 0; } .pbody > * { scrollbar-gutter: stable; } .pbody > *::-webkit-scrollbar { width: 6px; } .pbody > *::-webkit-scrollbar-thumb { border-width: 1px; }

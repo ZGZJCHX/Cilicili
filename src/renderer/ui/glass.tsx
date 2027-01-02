@@ -1,7 +1,8 @@
 /** 液态玻璃的边缘折射。带全局 class `clear`、`float` 的元素自动就有，页面不用写任何代码。
- *  一块玻璃分两部分：靠边一圈像凸棱，把背后的画面往里折、只轻轻糊一下；中间是均匀的磨砂，糊多少由 --soft 定，字压在上面读得清。
+ *  一块玻璃分两部分：靠边 6–20px 是折射带，取的是玻璃里面的画面，所以贴边那圈是翻过来的、压扁的倒影；中间是均匀的磨砂，糊多少由 --soft 定，字压在上面读得清。
+ *  带宽、往里取多远、怎么衰减，都是照 iOS 26 录屏拿“有玻璃”和“没玻璃”的同一块画面对出来的（2027-01-02）。没有彩边，棱上也不额外提亮。
  *  只在出现和尺寸变化时算；元素和背后都不动时没有任何重绘。--lens 没好之前 base.css 先用普通模糊顶着。
- *  剖面和斯涅尔公式的思路来自 kube.io/blog/liquid-glass-css-svg，位移图做法参考 github.com/archisvaze/liquid-glass，没有搬代码。 */
+ *  位移图做法参考 kube.io/blog/liquid-glass-css-svg 和 github.com/archisvaze/liquid-glass，没有搬代码。 */
 import { IS_PLAYER } from '@/lib/nav'
 import { bake, canBake, snap, warm, type Shot, type Strip } from './bake'
 import { flatNow } from './tilt'
@@ -9,11 +10,6 @@ import { flatNow } from './tilt'
 const NS = 'http://www.w3.org/2000/svg'
 interface Tile { href: string[]; ready: boolean; wait: Promise<void> }
 interface Lens { id: string; f: SVGElement; t: Tile; key: string; size(w: number, h: number): void }
-/** 凸棱剖面 y=(1-(1-t)^4)^¼，竖直光线按折射率 1.5 折过之后的横向偏移，归一到 0–1 */
-const PROFILE = (() => {
-  const a = Array.from({ length: 257 }, (_, i) => { const u = 1 - Math.max(i / 256, .023), q = 1 - u ** 4, th = Math.atan(u ** 3 / q ** .75 * 1.18); return Math.tan(th - Math.asin(Math.sin(th) / 1.5)) * (q ** .25 * 26 + 10) })
-  const m = Math.max(...a); return a.map((v) => v / m)
-})()
 const make = (t: string, a: Record<string, string | number>) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, String(a[k])); return e }
 let defs: SVGElement | undefined, seq = 0
 const tiles = new Map<string, Tile>(), spare: Lens[] = []
@@ -21,13 +17,13 @@ const tiles = new Map<string, Tile>(), spare: Lens[] = []
 const PARTS = [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]] as const
 /** 四角和四条边的小贴图，任何宽高都由它们拼出来（要求 bezel ≤ r）。红绿是位移，蓝是“这里有多靠边”。
  *  拆小是为了滚动流畅：滤镜里的图每帧都要传给显卡，整张大面板那么大的图会让每帧多 5ms */
-function tile(r: number, bezel: number, fade: number) {
-  const key = [r, bezel, fade].join(), hit = tiles.get(key); if (hit) return hit
+function tile(r: number, bezel: number, fade: number, /** 位移从边上到里面按 (1−t)^pow 衰减 */ pow: number) {
+  const key = [r, bezel, fade, pow].join(), hit = tiles.get(key); if (hit) return hit
   const s = 2 * r + 2, c = document.createElement('canvas'); c.width = c.height = s
   const g = c.getContext('2d')!, im = g.createImageData(s, s)
   for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
     const px = x + .5 - s / 2, py = y + .5 - s / 2, qx = Math.abs(px) - 1, qy = Math.abs(py) - 1, l = Math.hypot(Math.max(0, qx), Math.max(0, qy)) || 1
-    const deep = Math.max(0, r - (qx > 0 && qy > 0 ? l : Math.max(qx, qy))), t = Math.min(1, deep / bezel), b = Math.min(1, deep / fade), v = PROFILE[Math.round(t * 256)] * 127, i = (y * s + x) * 4
+    const deep = Math.max(0, r - (qx > 0 && qy > 0 ? l : Math.max(qx, qy))), t = Math.min(1, deep / bezel), b = Math.min(1, deep / fade), v = (1 - t) ** pow * 127, i = (y * s + x) * 4
     im.data[i] = 128 - Math.max(0, qx) / l * Math.sign(px) * v; im.data[i + 1] = 128 - Math.max(0, qy) / l * Math.sign(py) * v
     im.data[i + 2] = 255 * (1 - b * b * (3 - 2 * b)); im.data[i + 3] = 255
   }
@@ -61,28 +57,30 @@ function frame(t: Tile, r: number) {
 }
 /** 一块玻璃一份滤镜：改大小只挪里面八张小图，不重新解码、不换 id，所以拖窗口、增减行时折射一直在 */
 function lens(w: number, h: number, r: number, soft: number, lift: number, dye: '' | 'dark' | 'light', old?: Lens): Lens {
-  // 越大的玻璃越厚，弯得越多，到 16 / 38 封顶：再宽就会压到面板里的字。棱宽不超过圆角，否则四角会折出硬线
-  const side = Math.min(w, h), thick = soft > 8, bezel = dye ? Math.max(2, Math.round(Math.min(r, side * .46))) : Math.max(2, Math.min(r, Math.round(6 + side * .2), 16)), bend = Math.round(dye ? side * .5 : Math.min(38, 16 + side * .4)), fade = thick ? Math.min(r, bezel * 1.5) : bezel
+  // 小玻璃的带宽固定 10，不随大小变；面板宽一些。粉的最窄最陡。棱宽不超过圆角，否则四角会折出硬线
+  const side = Math.min(w, h), thick = soft > 8, pow = dye ? 2 : thick ? 3 : 2.8
+  const bezel = Math.max(2, Math.round(Math.min(r, dye ? Math.min(7, side * .2) : thick ? Math.min(20, Math.max(10, side * .13)) : Math.min(10, side * .3)))), bend = Math.round(dye ? Math.min(40, side * .9) : thick ? Math.min(40, side * .5) : Math.min(17, side * .35)), fade = thick ? Math.min(r, bezel * 1.5) : bezel
   const key = [r, bezel, fade, bend, soft, lift, dye].join()
   if (old?.key === key) { old.size(w, h); return old }
   const at = spare.findIndex((x) => x.key === key); if (at >= 0) { const x = spare.splice(at, 1)[0]; x.size(w, h); return x }
-  const t = tile(r, bezel, fade)
+  const t = tile(r, bezel, fade, pow)
   const { id, f, size } = frame(t, r)
-  // 模糊会把区域外的透明卷进来，最后把 alpha 补回 1；k 让棱上聚的光比中间亮一点
-  const full = (k: number) => `${k} 0 0 0 0 0 ${k} 0 0 0 0 0 ${k} 0 0 0 0 0 0 1`
-  // 棱的提亮：本色只加到 1.1，其余按明暗加白。整条乘上去会把蓝冲成青
+  // 模糊会把区域外的透明卷进来，最后把 alpha 补回 1
+  const solid = '1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1', bent = (from: string) => make('feDisplacementMap', { in: from, in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' })
+  // 面板棱上的提亮（菜单底下压得暗，不提的话弯折看不见）：本色只加到 1.1，其余按明暗加白。整条乘上去会把蓝冲成青
   const glow = (k: number) => [0, 1, 2].map((i) => [.21, .72, .07].map((v, j) => +(v * (k - 1.1) + (i === j ? 1.1 : 0)).toFixed(3)).join(' ') + ' 0 0').join(' ') + ' 0 0 0 0 1'
   // 按“多靠边”（蓝通道）把一层盖到下面那层上：a、b 是透明度的斜率和起点
   const over = (top: string, a: number, b: number, base: string, result: string) => [
     make('feColorMatrix', { in: 'm', type: 'matrix', values: `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${a} 0 ${b}`, result: 'k' }), make('feComposite', { in: top, in2: 'k', operator: 'in', result: 'e' }), make('feMerge', { result }),
   ].map((e, i) => { if (i === 2) e.append(make('feMergeNode', { in: base }), make('feMergeNode', { in: 'e' })); return e })
-  // 有色玻璃照真机：整颗是一块凸透镜，背后的图案折弯放大但一点不糊，认得出来才显得透。只留一丝柔化盖住位移取样的台阶
-  if (dye) f.append(make('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G' }), make('feGaussianBlur', { stdDeviation: .45 }), make('feColorMatrix', { type: 'matrix', values: ramp(...DYE[dye], .06, .86, .14) }))
+  // 有色玻璃照锁屏时钟：背后先糊匀，再折边，最后按明暗换色。先糊后染，所以整块匀净没有碎斑，又跟着背后明暗走
+  if (dye) f.append(make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft, result: 'mid' }), bent('mid'), make('feGaussianBlur', { stdDeviation: .4 }), make('feColorMatrix', { type: 'matrix', values: ramp(...DYE[dye], .06, .86, .14) }))
+  else if (!thick) f.append(bent('SourceGraphic'), make('feGaussianBlur', { stdDeviation: soft }), make('feColorMatrix', { type: 'matrix', values: solid }))
+  // 面板上要读长文字，中间糊得重；从边上的清楚到中间多垫一层半糊的，否则像框里套框
   else f.append(
-    make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft }), make('feColorMatrix', { type: 'matrix', values: full(1), result: 'mid' }),
-    make('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }), make('feGaussianBlur', { stdDeviation: thick ? 2.5 : 1.2 }), make('feColorMatrix', { type: 'matrix', values: thick ? glow(lift) : full(1.3), result: 'rim' }),
-    // 大玻璃从边上的清楚到中间的磨砂多垫一层半糊的，否则像框里套框
-    ...(thick ? [make('feGaussianBlur', { in: 'bent', stdDeviation: 8 }), make('feColorMatrix', { type: 'matrix', values: glow((1.1 + lift) / 2), result: 'half' }), ...over('half', 2, 0, 'mid', 'soft'), ...over('rim', 2, -1, 'soft', 'out')] : over('rim', 1, 0, 'mid', 'out')),
+    make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft }), make('feColorMatrix', { type: 'matrix', values: solid, result: 'mid' }),
+    bent('SourceGraphic'), make('feGaussianBlur', { stdDeviation: 1.75 }), make('feColorMatrix', { type: 'matrix', values: glow(lift), result: 'rim' }),
+    make('feGaussianBlur', { in: 'bent', stdDeviation: 8 }), make('feColorMatrix', { type: 'matrix', values: glow((1.1 + lift) / 2), result: 'half' }), ...over('half', 2, 0, 'mid', 'soft'), ...over('rim', 2, -1, 'soft', 'out'),
   )
   const made: Lens = { id, f, t, key, size }
   made.size(w, h); defsNode().append(f); return made

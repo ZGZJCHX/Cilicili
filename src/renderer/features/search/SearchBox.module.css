@@ -2,7 +2,7 @@
 /* 材质和圆角来自全局 class clear；高度和顶栏的标签胶囊一致 */
 .field { position: relative; display: flex; align-items: center; gap: 8px; height: var(--cap); padding: 0 8px 0 16px; color: var(--text-3); transition: box-shadow var(--t-mid); }
 /* 鼠标点进来：玻璃自己亮起来、投影加深，不画圈；键盘进来（data-kbd，ui/glass.tsx 记）和提高对比度时才在玻璃外面画圈 */
-.field:focus-within { background: linear-gradient(#ffffff08, #ffffff08), var(--mat-clear); box-shadow: inset 1px 1.5px 1.5px -.5px var(--hi), var(--rim), var(--drop-over); color: var(--text-2); }
+.field:focus-within { background: linear-gradient(#ffffff08, #ffffff08), var(--mat-clear); box-shadow: inset 0 2px 1px -1px var(--hi), var(--rim), var(--drop-over); color: var(--text-2); }
 :global(html[data-kbd]) .field:focus-within { outline: 2px solid var(--text-3); outline-offset: 2px; } @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .field:focus-within { background: var(--mat-rest); box-shadow: var(--clear-shadow); } } @media (prefers-contrast: more) { .field:focus-within { outline: 2px solid var(--text); outline-offset: 2px; } }
 .field input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; color: var(--text); }
 .field input::placeholder { color: inherit; }
