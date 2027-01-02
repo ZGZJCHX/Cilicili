@@ -24,9 +24,6 @@
 
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s4); }
 .search { width: 280px; height: var(--h-md); }
-/* 最后一页再短也撑满一屏，页面不会缩上去带动大视频 */ .paged { min-height: calc(var(--vh) - var(--topbar)); }
-.pageOf { transition: opacity var(--t-fast); } .pageOf[data-stale] { opacity: .5; }
-.pages { margin-top: var(--s6); }
 .muted { color: var(--text-3); font-size: var(--fs-sm); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin: calc(-1 * var(--s1)) 0 var(--s4); }
 .chips button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--r-full); color: var(--text-2); font-size: var(--fs-sm); }

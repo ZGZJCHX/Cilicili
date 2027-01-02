@@ -1,26 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Play } from 'lucide-react'
-import { Button, Empty, ErrorState, Grow, Img, Pager, SearchInput, Segmented, Skeleton, VideoGrid, cx, hang, openVideo, toastError } from '@/ui'
+import { Button, Empty, ErrorState, Grow, Img, LoadMore, SearchInput, Segmented, Skeleton, VideoGrid, cx, hang, openVideo, toastError } from '@/ui'
 import { ago, count, duration } from '@/lib/format'
 import { nav } from '@/lib/nav'
-import { queryClient } from '@/lib/query'
 import type { VideoItem } from '@/lib/types'
-import { A, api, fromSearch, useCols } from './data'
+import { A, api, fromSearch } from './data'
 import { playAll } from './queue'
 import s from './space.module.css'
 
 const ORDERS = [{ value: 'pubdate', label: '最新发布' }, { value: 'click', label: '最多播放' }, { value: 'stow', label: '最多收藏' }]
-const ROWS = 4
-interface Query { mid: number; order: string; tid: number; keyword: string }
-interface Found { videos: VideoItem[]; raw: any[]; total: number; zones: any[] }
-const search = async ({ mid, order, tid, keyword }: Query, pn: number, ps: number): Promise<Found> => {
-  const d = await api.get(A + '/x/space/wbi/arc/search', { mid, pn, ps, order, tid, keyword, order_avoided: true, platform: 'web' }, { wbi: true })
+const PS = 40
+interface Query { mid: number; order: string; keyword: string }
+interface Found { videos: VideoItem[]; raw: any[]; total: number }
+const search = async ({ mid, order, keyword }: Query, pn: number, ps: number): Promise<Found> => {
+  const d = await api.get(A + '/x/space/wbi/arc/search', { mid, pn, ps, order, tid: 0, keyword, order_avoided: true, platform: 'web' }, { wbi: true })
   const raw: any[] = d?.list?.vlist ?? []
-  return { raw, videos: raw.map((v) => fromSearch(v, mid)), total: d?.page?.count ?? 0, zones: Object.values(d?.list?.tlist ?? {}).sort((a: any, b: any) => b.count - a.count) }
+  return { raw, videos: raw.map((v) => fromSearch(v, mid)), total: d?.page?.count ?? 0 }
 }
 
-/** 投稿：上面固定一个播放最高的作品，下面是自己翻页的列表，互不影响 */
+/** 投稿：上面固定一个播放最高的作品，下面是一直往下滑的列表，互不影响 */
 export function Videos({ mid, self }: { mid: number; self: boolean }) {
   const best = useBest(mid)
   // 总共就一个投稿时上面已经放了，不再重复列一遍
@@ -31,7 +30,7 @@ export function Videos({ mid, self }: { mid: number; self: boolean }) {
 const useBest = (mid: number) => useQuery({
   queryKey: ['space', 'best', mid], staleTime: 10 * 60e3,
   queryFn: async () => {
-    const one = (order: string) => search({ mid, order, tid: 0, keyword: '' }, 1, 1)
+    const one = (order: string) => search({ mid, order, keyword: '' }, 1, 1)
     const top = await one('click').catch(() => null)
     if (top && (!top.total || top.raw[0]?.play > 0)) return { v: top.raw[0] ?? null, total: top.total, label: '播放最高' }
     const last = await one('pubdate')
@@ -55,28 +54,20 @@ function Best({ mid, q }: { mid: number; q: ReturnType<typeof useBest> }) {
 }
 
 function Uploads({ mid, self }: { mid: number; self: boolean }) {
-  const [order, setOrder] = useState('pubdate'), [tid, setTid] = useState(0), [keyword, setKeyword] = useState('')
-  // 记第一个视频排第几，窗口变宽、每页个数变了也还停在原来那几个附近
-  const [at, setAt] = useState(0)
-  const [ref, cols] = useCols(272)
-  const ps = Math.min(50, cols * ROWS), page = ps ? Math.floor(at / ps) + 1 : 1
-  const what: Query = { mid, order, tid, keyword }
-  const opt = (pn: number) => ({ queryKey: ['space', 'videos', mid, order, tid, keyword, ps, pn], queryFn: () => search(what, pn, ps), staleTime: 5 * 60e3 })
-  // 翻页、窗口变宽时旧的一页留着不闪；换排序、分区、关键词才出骨架
-  const q = useQuery({ ...opt(page), enabled: ps > 0, placeholderData: (old, last) => (last && [order, tid, keyword].every((x, i) => last.queryKey[i + 3] === x) ? old : undefined) })
+  const [order, setOrder] = useState('pubdate'), [keyword, setKeyword] = useState('')
+  const what: Query = { mid, order, keyword }
+  // 一直往下滑，不分页，也不按分区筛（用户 2027-01-02）
+  const q = useInfiniteQuery({
+    queryKey: ['space', 'videos', mid, order, keyword], staleTime: 5 * 60e3, initialPageParam: 1,
+    queryFn: ({ pageParam }) => search(what, pageParam, PS),
+    getNextPageParam: (d: Found, _, pn: number) => (d.videos.length && pn * PS < d.total ? pn + 1 : undefined),
+  })
+  // 下滑途中 UP 又发了新的，后面的页会整体错一位，同一个会来两次
+  const videos = useMemo(() => [...new Map((q.data?.pages ?? []).flatMap((d) => d.videos).map((v) => [v.bvid, v])).values()], [q.data])
   // 取新结果时先沿用上次的总数，工具栏不跳
-  const [known, setKnown] = useState(0)
-  if (q.data && q.data.total !== known) setKnown(q.data.total)
-  const total = q.data?.total ?? known, pages = ps ? Math.ceil(total / ps) : 0
-  // 分区项来自结果本身；选中某个分区后结果里只剩它，所以另外记住选之前的一份
-  const [zones, setZones] = useState<any[]>([])
-  const list = q.data?.zones ?? [], sig = (z: any[]) => z.map((x) => x.tid + ':' + x.count).join()
-  if (!tid && q.data && !q.isPlaceholderData && sig(list) !== sig(zones)) setZones(list)
-  // 提前取下一页，点了就有
-  useEffect(() => { if (q.data && !q.isPlaceholderData && page < pages) void queryClient.prefetchQuery(opt(page + 1)) }, [q.data, q.isPlaceholderData, page, pages])
-  const head = useRef<HTMLDivElement>(null)
-  const go = (n: number) => { setAt((n - 1) * ps); const e = head.current; if (e && e.getBoundingClientRect().top < 75 /* 顶栏高 */) e.scrollIntoView({ block: 'start' }) }
-  const pick = (f: () => void) => { f(); setAt(0) }
+  const [known, setKnown] = useState(0), now = q.data?.pages[0]?.total
+  if (now !== undefined && now !== known) setKnown(now)
+  const total = now ?? known
   const [busy, setBusy] = useState(false)
   const all = async () => {
     setBusy(true)
@@ -88,23 +79,17 @@ function Uploads({ mid, self }: { mid: number; self: boolean }) {
     // 中途断了就放已经取到的
     if (out.length) void playAll(out)
   }
-  const none = !!q.data && !total && !keyword && !tid
-  return <section ref={ref} className={pages > 1 ? s.paged : undefined}>
-    {!none && <div ref={head} className={s.toolbar}>
-      <Segmented<string> value={order} options={ORDERS} onChange={(v) => pick(() => setOrder(v))} />
-      <SearchInput className={s.search} placeholder={self ? '搜索我的投稿' : '搜索 TA 的投稿'} defaultValue={keyword} onSearch={(k) => pick(() => { setKeyword(k); setTid(0) })} />
+  const none = !!q.data && !total && !keyword
+  return <section>
+    {!none && <div className={s.toolbar}>
+      <Segmented<string> value={order} options={ORDERS} onChange={setOrder} />
+      <SearchInput className={s.search} placeholder={self ? '搜索我的投稿' : '搜索 TA 的投稿'} defaultValue={keyword} onSearch={setKeyword} />
       <Grow />
       {!!total && <span className={cx(s.muted, 'num')}>{total} 个视频</span>}
-      <Pager compact page={page} pages={pages} onChange={go} />
       <Button icon={<Play size={16} />} busy={busy} disabled={!total} onClick={() => void all()}>播放全部</Button>
     </div>}
-    {zones.length > 1 && <div data-picks="" className={s.chips}>
-      <button type="button" aria-pressed={!tid} onClick={() => pick(() => setTid(0))}>全部分区</button>
-      {zones.map((z) => <button key={z.tid} type="button" aria-pressed={tid === z.tid} onClick={() => pick(() => setTid(z.tid))}>{z.name}<small className="num">{z.count}</small></button>)}
-    </div>}
     {q.error && !q.data ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      : q.data && !q.data.videos.length ? <Empty title={keyword ? `没有找到“${keyword}”` : self ? '你还没有投稿' : '还没有投稿视频'}>{keyword ? <p>换个关键词试试。</p> : self && <Button kind="primary" onClick={() => nav.go('creator', { tab: 'upload' })}>去投稿</Button>}</Empty>
-      : <div className={s.pageOf} data-stale={q.isPlaceholderData || undefined}><VideoGrid items={q.data?.videos ?? []} loading={q.data ? 0 : ps || 12} /></div>}
-    {pages > 1 && <div className={s.pages}><Pager page={page} pages={pages} onChange={go} /></div>}
+      : q.data && !videos.length ? <Empty title={keyword ? `没有找到“${keyword}”` : self ? '你还没有投稿' : '还没有投稿视频'}>{keyword ? <p>换个关键词试试。</p> : self && <Button kind="primary" onClick={() => nav.go('creator', { tab: 'upload' })}>去投稿</Button>}</Empty>
+      : <><VideoGrid items={videos} loading={q.data ? 0 : 12} />{q.data && <LoadMore more={q.hasNextPage} busy={q.isFetchingNextPage} error={q.isFetchNextPageError ? q.error : undefined} onLoad={() => void q.fetchNextPage()} />}</>}
   </section>
 }
