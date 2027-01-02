@@ -11,7 +11,6 @@ import { useUnread } from '@/lib/unread'
 import { useMe } from '@/lib/me'
 import type { RouteName } from '@/lib/types'
 import { Avatar, Dot, Img, Tip, cx } from '@/ui'
-import { useFly } from '@/ui/glass'
 import { CoverGlow } from './Ambient'
 import { BangumiIcon, CreateIcon, FanIcon, GearIcon, HomeIcon, LiveIcon, MailIcon, MineIcon, MoonIcon, SunIcon, UploadIcon } from './icons'
 import s from './shell.module.css'
@@ -33,10 +32,8 @@ export function Sidebar() {
   const item = ({ n, label, icon, on, dot }: { n: RouteName; label: string; icon: ReactNode; on: boolean; dot?: boolean }) => <button key={n} className={s.item} aria-current={on ? 'page' : undefined} onClick={() => (nav.go as any)(n, {})}>{icon}{label}{dot && !on && <span className={s.badge} style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)' }} />}</button>
   const mine = route.name === 'space' && !!me && Number(route.params.mid) === Number(me.mid)
   const foot = ({ id, label, icon, on, panel, onClick, badge = 0 }: { /** 文字会变的按钮要给，换字时才不会被重建 */ id?: string; label: string; icon: ReactNode; on?: boolean; panel?: boolean; onClick(): void; badge?: number }) => <Tip key={id ?? label} side="right" text={label}><button aria-label={label} aria-current={on ? 'page' : undefined} aria-expanded={panel} onClick={onClick}>{icon}<span className={s.badge}><Dot n={badge} /></span></button></Tip>
-  const bar = useRef<HTMLElement>(null)
-  useFly(bar, mine ? 'mine' : route.name)
-  return <nav ref={bar} className={cx('glass', s.side)}>
-    {['home', 'live', 'bangumi', 'following', 'library', 'creator', 'settings'].includes(route.name) || mine ? <i className={s.sel} data-pick="" aria-hidden /> : null}
+  return <nav data-picks="" className={cx('glass', s.side)}>
+    {['home', 'live', 'bangumi', 'following', 'library', 'creator', 'settings'].includes(route.name) || mine ? <i className={s.sel} aria-hidden /> : null}
     {item({ n: 'home', label: '首页', icon: <HomeIcon on={route.name === 'home'} />, on: route.name === 'home' })}
     {item({ n: 'following', label: '动态', icon: <FanIcon on={route.name === 'following'} />, on: route.name === 'following', dot: hasNew })}
     {item({ n: 'bangumi', label: '追番', icon: <BangumiIcon on={route.name === 'bangumi'} />, on: route.name === 'bangumi' })}
@@ -62,7 +59,7 @@ export function UpRail() {
   useDrawer(el, open, -300)
   useEffect(() => { void pinsApi.load(); const stop = every(5 * 60e3, () => void pinsApi.refreshDots()); const off = window.bili.on('auth:changed', () => void pinsApi.load()); return () => { stop(); off() } }, [])
   return <div className={s.railclip}><aside ref={el} className={cx('glass', s.rail)} aria-label="UP 主">
-    <div className={s.ups}>
+    <div data-picks="" className={s.ups}>
       <button className={s.up} aria-current={open && !mid ? 'page' : undefined} onClick={() => nav.go('following', { tab })}><span className={s.all}><FanIcon size={18} /></span><span>全部动态</span></button>
       {pins.pins.map((p) => <button key={p.mid} className={s.up} aria-current={mid === p.mid ? 'page' : undefined} onClick={() => { pinsApi.seen(p.mid); nav.go('following', { mid: p.mid, tab }) }}>{pinsApi.hasNew(pins, p.mid) && <i title="有新动态" />}<Avatar src={p.face} size={32} /><span className="clamp1">{p.name}</span></button>)}
       <button className={cx(s.up, s.manage)} onClick={() => window.dispatchEvent(new Event('pins:manage'))}><span className={s.all}><SquarePen size={15} /></span><span>管理侧栏 UP</span></button>

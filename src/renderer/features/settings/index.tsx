@@ -28,7 +28,7 @@ export default function SettingsPage({ section }: { section?: string }) {
   // 不放大标题：分区列表本身对齐 logo 那条竖轴
   return <Page ref={page}>
     <div className={s.layout}>
-      <nav className={s.nav} aria-label="设置分区">
+      <nav data-picks="" className={s.nav} aria-label="设置分区">
         {SECTIONS.map((x) => <button key={x.id} type="button" aria-current={x.id === cur.id ? 'page' : undefined} onClick={() => nav.replace('settings', { section: x.id })}>{x.label}</button>)}
       </nav>
       <section className={s.content} aria-label={cur.label}><Body key={cur.id} /></section>

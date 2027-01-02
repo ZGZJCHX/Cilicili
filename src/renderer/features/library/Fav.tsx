@@ -55,7 +55,7 @@ export function Fav({ folder }: { folder?: number }) {
   return <>
     <Page>
       <div className={s.fav}>
-        <nav className={s.folders} aria-label="收藏夹">
+        <nav data-picks="" className={s.folders} aria-label="收藏夹">
           <h4>我创建的<IconButton small label="新建收藏夹" onClick={() => setCreating(true)}><Plus size={16} /></IconButton></h4>
           {mine.isPending && Array.from({ length: 5 }, (_, i) => <Skeleton key={i} h={44} style={{ marginBottom: 6, borderRadius: 'var(--r-in)' }} />)}
           {mine.isError && <Button small onClick={() => mine.refetch()}>重新加载</Button>}

@@ -49,7 +49,7 @@ export function Catalog() {
       {q.data && <span className={cx(s.total, 'num')}>{q.data.pages[0].total} 部</span>}</div>
     {cond.data && <div className={s.filters}>
       {style && <div className={s.styles}>
-        <div ref={chips} className={s.chips} data-open={open || undefined}>{style.values.map((v) => <button key={v.keyword} aria-pressed={(pick.filters[style.field] ?? '-1') === v.keyword} onClick={() => set({ filters: { ...pick.filters, [style.field]: v.keyword } })}>{v.keyword === '-1' ? '全部风格' : v.name}</button>)}</div>
+        <div ref={chips} data-picks="" className={s.chips} data-open={open || undefined}>{style.values.map((v) => <button key={v.keyword} aria-pressed={(pick.filters[style.field] ?? '-1') === v.keyword} onClick={() => set({ filters: { ...pick.filters, [style.field]: v.keyword } })}>{v.keyword === '-1' ? '全部风格' : v.name}</button>)}</div>
         {(over || open) && <Button small kind="ghost" onClick={() => setOpen(!open)}>{open ? '收起' : '更多'}</Button>}
       </div>}
       <div className={s.selects}>

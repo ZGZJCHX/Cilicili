@@ -35,7 +35,7 @@ function List() {
   if (!q.data!.length) return <Empty title="还没有合集"><p>把同一系列的视频串起来，看完接着放下一个。</p><Button kind="primary" onClick={() => webPage(MANAGE, '新建合集')}>新建合集</Button></Empty>
   const cur = q.data!.find((x) => x.season.id === picked) ?? q.data![0]
   return <div className={s.seasons}>
-    <div className={s.list}>
+    <div data-picks="" className={s.list}>
       {q.data!.map((x) => <button key={x.season.id} type="button" className={s.season} aria-current={x === cur || undefined} onClick={() => setPicked(x.season.id)}>
         <Img src={x.season.cover} w={112} h={63} className={s.thumb} />
         <span className={s.itemText}><b className={cx('clamp2', hang(x.season.title))}>{x.season.title}</b><span>{x.season.isEnd ? '已完结' : '更新中'}</span></span>
@@ -77,7 +77,7 @@ function Detail({ item }: { item: any }) {
       <Button small kind="ghost" icon={<ExternalLink size={16} />} onClick={() => webPage(MANAGE, '管理合集')}>改标题和封面</Button>
       <Button small kind="primary" icon={<Plus size={16} />} disabled={!sid} onClick={() => setAdding(true)}>加入稿件</Button>
     </header>
-    {sections.length > 1 && <div className={s.chips}>{sections.map((x) => <button key={x.id} type="button" aria-pressed={x.id === sid} onClick={() => setSid(x.id)}>{x.title}</button>)}</div>}
+    {sections.length > 1 && <div data-picks="" className={s.chips}>{sections.map((x) => <button key={x.id} type="button" aria-pressed={x.id === sid} onClick={() => setSid(x.id)}>{x.title}</button>)}</div>}
     {q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : sid && q.isPending ? <div className={s.list}>{[0, 1, 2].map((i) => <Skeleton key={i} h={60} style={{ borderRadius: 'var(--r-in)' }} />)}</div>
       : !eps.length ? <Empty title="这个合集还是空的"><p>点“加入稿件”把已发布的视频放进来。</p></Empty>
       : <ol className={s.eps}>{eps.map((e, i) => <li key={e.id}>

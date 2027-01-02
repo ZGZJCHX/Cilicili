@@ -72,7 +72,7 @@ export function People({ mid, self, me, kind }: { mid: number; self: boolean; me
       <Grow />
       {groupTag && <><Button icon={<Pencil size={16} />} onClick={() => setRenaming(groupTag)}>改名</Button><Button icon={<Trash2 size={16} />} onClick={() => void deleteGroup()}>删除分组</Button></>}
     </div>
-    {self && followings && <div className={s.chips}>
+    {self && followings && <div data-picks="" className={s.chips}>
       {groups.map((t) => <button key={String(t.tagid)} type="button" aria-pressed={group === t.tagid && !name} onClick={() => { setGroup(t.tagid); setName('') }}>{t.name}{t.count !== undefined && <small className="num">{t.count}</small>}</button>)}
     </div>}
     {q.error && !items.length ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : <>

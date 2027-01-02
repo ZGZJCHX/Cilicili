@@ -28,9 +28,10 @@
 .vtitle { color: var(--text-2); margin-bottom: var(--s4); overflow-wrap: anywhere; }
 .label { margin: var(--s4) 0 var(--s2); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 500; font-family: var(--font-title); color: var(--text-3); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: var(--h-md); padding: 6px 16px; border-radius: var(--r-full); background: var(--surface-2); overflow-wrap: anywhere; transition: background var(--t-fast), color var(--t-fast); } .chip:hover { background: var(--surface-3); }
+.chip { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: var(--h-md); padding: 6px 16px; border-radius: var(--r-full); background: var(--surface-2); overflow-wrap: anywhere; transition: background var(--t-fast), color var(--t-fast), scale var(--t-spring) var(--spring); } .chip[data-down] { scale: 1.06; } .chip:hover { background: var(--surface-3); }
 .chip svg { flex: none; } .chip small { color: var(--text-3); white-space: nowrap; }
-.chip[aria-pressed='true'] { background: var(--sel); box-shadow: var(--sel-rim); }
+/* 选中是一颗粉玻璃，不打勾，宽度也就不会跳。渐变底不能过渡，所以垫一层淡入 */
+.chip::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--tint-strong); box-shadow: var(--tint-strong-rim); opacity: 0; transition: opacity var(--t-fast); } .chip[aria-pressed='true'] { color: var(--on-tint); text-shadow: var(--on-tint-shade); } .chip[aria-pressed='true']::before { opacity: 1; } .chip[aria-pressed='true'] small { color: inherit; }
 .hint { color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .qr { display: flex; flex-direction: column; align-items: center; gap: var(--s3); text-align: center; }
 .code { position: relative; display: grid; place-items: center; width: 200px; height: 200px; border-radius: var(--r-md); overflow: hidden; background: var(--surface-2); } .code > * { grid-area: 1/1; } .code img { width: 100%; } .code img[data-dim] { opacity: .15; }

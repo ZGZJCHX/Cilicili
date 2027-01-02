@@ -22,7 +22,7 @@ export function Timeline() {
       <Tabs value={types} onChange={(v) => setTypes(v)} options={[{ value: 1, label: '番剧' }, { value: 4, label: '国创' }]} />
     </div>
     {q.error ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : <>
-      <div className={s.days} role="tablist">{q.isPending ? <Skeleton h={48} style={{ borderRadius: 'var(--r-in)' }} /> : days.map((d) => <button key={d.date} role="tab" aria-selected={d === day} data-today={!!d.is_today || undefined} onClick={() => setPicked(d.date)}>
+      <div data-picks="" className={s.days} role="tablist">{q.isPending ? <Skeleton h={48} style={{ borderRadius: 'var(--r-in)' }} /> : days.map((d) => <button key={d.date} role="tab" aria-selected={d === day} data-today={!!d.is_today || undefined} onClick={() => setPicked(d.date)}>
         <b>{d.is_today ? '今天' : WEEK[d.day_of_week]}</b><small className="num">{d.date}</small>
       </button>)}</div>
       {q.isPending ? <div className={s.tl}>{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} h={72} style={{ borderRadius: 'var(--r-in)' }} />)}</div>

@@ -15,7 +15,7 @@
 .track > button { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: var(--r-full); color: var(--text-2); font-weight: 500; font-family: var(--font-title); white-space: nowrap; transition: color var(--t-fast); } .track > button:hover { color: var(--text); } .track > button:focus-visible { outline-offset: -2px; }
 .track > button[aria-selected='true'] { anchor-name: --sel; color: var(--text); }
 .bubble { position: absolute; z-index: 0; position-anchor: --sel; left: anchor(left); right: anchor(right); top: anchor(top); bottom: anchor(bottom); border-radius: var(--r-full); background: var(--bubble, var(--thumb)); box-shadow: var(--bubble-rim, var(--thumb-rim)); pointer-events: none; }
-.track[data-fly] .bubble { opacity: 0; } .track[data-fly] > button[aria-selected='true'] { color: var(--text-2) !important; text-shadow: none; transition: none; }
+.track[data-fly] .bubble { opacity: 0; }
 .tab { height: 32px; padding: 0 16px; font-size: var(--fs-card); } .tab small { margin-left: 6px; font-size: var(--fs-xs); font-weight: 400; font-family: var(--font); }
 /* 选中块默认是无色玻璃，顶栏用 --bubble 换成 --sel */ .tabs .tab[aria-selected='true'] { color: var(--bubble-ink, var(--text)); }
 .seg > button { height: 28px; padding: 0 12px; font-size: var(--fs-sm); } .seg { height: var(--h-md); }

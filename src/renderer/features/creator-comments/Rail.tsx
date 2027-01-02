@@ -8,7 +8,7 @@ type Props = ReturnType<typeof useArcs> & { bvid?: string; onPick(bvid: string |
 /** 左侧稿件筛选。窄窗口时换成下拉（RailSelect） */
 export function Rail({ q, arcs, bvid, onPick, kind }: Props) {
   const unit = kind === 'reply' ? '评论' : '弹幕'
-  return <aside className={s.rail} aria-label="按稿件筛选">
+  return <aside data-picks="" className={s.rail} aria-label="按稿件筛选">
     <button type="button" className={s.arcAll} aria-current={!bvid || undefined} onClick={() => onPick(undefined)}>全部稿件</button>
     {arcs.map((a) => <Fragment key={a.bvid}><button type="button" className={s.arc} aria-current={bvid === a.bvid || undefined} onClick={() => onPick(a.bvid)} title={a.title}>
       <Img src={a.cover} w={106} h={60} className={s.arcCover} />

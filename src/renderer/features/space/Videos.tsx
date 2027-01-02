@@ -98,7 +98,7 @@ function Uploads({ mid, self }: { mid: number; self: boolean }) {
       <Pager compact page={page} pages={pages} onChange={go} />
       <Button icon={<Play size={16} />} busy={busy} disabled={!total} onClick={() => void all()}>播放全部</Button>
     </div>}
-    {zones.length > 1 && <div className={s.chips}>
+    {zones.length > 1 && <div data-picks="" className={s.chips}>
       <button type="button" aria-pressed={!tid} onClick={() => pick(() => setTid(0))}>全部分区</button>
       {zones.map((z) => <button key={z.tid} type="button" aria-pressed={tid === z.tid} onClick={() => pick(() => setTid(z.tid))}>{z.name}<small className="num">{z.count}</small></button>)}
     </div>}

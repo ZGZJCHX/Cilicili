@@ -3,7 +3,6 @@
  *  只在出现和尺寸变化时算；元素和背后都不动时没有任何重绘。--lens 没好之前 base.css 先用普通模糊顶着。
  *  剖面和斯涅尔公式的思路来自 kube.io/blog/liquid-glass-css-svg，位移图做法参考 github.com/archisvaze/liquid-glass，没有搬代码。 */
 import { IS_PLAYER } from '@/lib/nav'
-import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { flatNow } from './tilt'
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -41,7 +40,7 @@ const defsNode = () => { if (!defs) { defs = make('svg', { 'aria-hidden': 'true'
 const put = (e: SVGElement, a: Record<string, number>) => { for (const k in a) if (e.getAttribute(k) !== String(a[k])) e.setAttribute(k, String(a[k])) }
 type RGB = [number, number, number]
 /** 按明暗换色：暗处变成 a，亮处变成 b；lo、hi 是对应的亮度，lo > hi 就是反过来 */
-const ramp = (a: RGB, b: RGB, lo = 0, hi = 1) => a.map((v, i) => { const k = (b[i] - v) / 255 / (hi - lo); return [.3 * k, .59 * k, .11 * k, 0, v / 255 - lo * k].map((x) => +x.toFixed(4)).join(' ') }).join(' ') + ' 0 0 0 0 1'
+const ramp = (a: RGB, b: RGB, lo = 0, hi = 1, /** 原来的颜色留多少：头像飞过时还认得出 */ hue = 0) => a.map((v, i) => { const k = (b[i] - v) / 255 / (hi - lo) - hue; return [.3 * k + (i === 0 ? hue : 0), .59 * k + (i === 1 ? hue : 0), .11 * k + (i === 2 ? hue : 0), 0, v / 255 - lo * (k + hue)].map((x) => +x.toFixed(4)).join(' ') }).join(' ') + ' 0 0 0 0 1'
 /** 有色玻璃的两头：背后暗就深一点，背后亮就浅一点，色相不变。元素自己的底色再盖在上面，决定透出多少 */
 const DYE: [RGB, RGB] = [[226, 78, 121], [255, 196, 216]]
 /** 空滤镜加上拼好的位移图（结果叫 m）。size 只挪八张小图 */
@@ -166,7 +165,7 @@ function flyLens(w: number, h: number, r: number, pink: boolean) {
     let soft: SVGElement
     const maps: SVGElement[] = [], { id, f, size } = frame(t, r), max = 5 + bezel * .5
     // 先换色再折，三个颜色通道折得不一样多，边上才有彩边
-    const color = pink ? (light ? ramp([251, 114, 153], [255, 255, 255], .985, .42) : ramp([247, 104, 145], [255, 255, 255], .12, .74)) : light ? '1.45 0 0 0 -.45 0 1.45 0 0 -.45 0 0 1.45 0 -.45 0 0 0 0 1' : '1.22 0 0 0 .05 0 1.22 0 0 .05 0 0 1.22 0 .055 0 0 0 0 1'
+    const color = pink ? (light ? ramp([251, 114, 153], [255, 255, 255], .985, .42, .8) : ramp([247, 104, 145], [255, 255, 255], .12, .74, .8)) : light ? '1.45 0 0 0 -.45 0 1.45 0 0 -.45 0 0 1.45 0 -.45 0 0 0 0 1' : '1.22 0 0 0 .05 0 1.22 0 0 .05 0 0 1.22 0 .055 0 0 0 0 1'
     f.append(make('feColorMatrix', { in: 'SourceGraphic', type: 'matrix', values: color, result: 'c' }),
       ...SPLIT.flatMap((k, i) => [maps[i] = make('feDisplacementMap', { in: 'c', in2: 'm', scale: 0, xChannelSelector: 'R', yChannelSelector: 'G' }), make('feColorMatrix', { type: 'matrix', values: [0, 1, 2].map((j) => (i === j ? [0, 1, 2].map((n) => +(n === i)).join(' ') : '0 0 0') + ' 0 0').join(' ') + ' 0 0 0 0 1', result: 'c' + i })]),
       make('feComposite', { in: 'c0', in2: 'c1', operator: 'arithmetic', k2: 1, k3: 1, result: 'rg' }), make('feComposite', { in: 'rg', in2: 'c2', operator: 'arithmetic', k2: 1, k3: 1, result: 'bent' }),
@@ -176,21 +175,24 @@ function flyLens(w: number, h: number, r: number, pink: boolean) {
   }
   x.size(w, h); return x
 }
-/** from、to 是选中块相对 host 左上角的位置（缩放前的像素）。host 飞行期间带 data-fly：真的选中块藏起来，选中项的字先用平常的颜色 */
-export function fly(host: HTMLElement, from: Box, to: Box, pink: boolean, rest: number) {
+/** from、to 是选中块在 host 可见范围里的位置（缩放前的像素）。host 飞行期间带 data-fly：真的选中块藏起来，选中项的字先用平常的颜色 */
+function fly(host: HTMLElement, from: Box, to: Box, pink: boolean, rest: number) {
   const old = flying.get(host), z = host.getBoundingClientRect().width / host.offsetWidth || 1, along = Math.abs(to.y - from.y) > Math.abs(to.x - from.x) ? 'y' : 'x'
   let vx = 0, vy = 0
   // 飞到一半又换：从当前位置、带着当前速度接着飞
   if (old) { const [p, v] = old.pos[Math.min(old.pos.length - 1, Math.max(0, Math.round((performance.now() - old.t0) / 1000 * HZ)))]; from = { ...old.to, x: old.to.x + old.dx * (1 - p), y: old.to.y + old.dy * (1 - p) }; vx = -old.dx * v; vy = -old.dy * v; old.end() }
   const dist = Math.hypot(to.x + to.w / 2 - from.x - from.w / 2, to.y + to.h / 2 - from.y - from.h / 2)
   if (flatNow() || dist < 4 || !to.w || !to.h) return
-  const b = host.getBoundingClientRect(), el = document.createElement('i'), r = Math.round(Math.min(to.w / 2, to.h / 2, 21)), x = flyLens(Math.round(to.w), Math.round(to.h), r, pink)
+  const b = host.getBoundingClientRect(), el = document.createElement('i'), r = radius(to.w, to.h), x = flyLens(Math.round(to.w), Math.round(to.h), r, pink)
   el.className = 'fly'; el.ariaHidden = 'true'; if (pink) el.dataset.pink = ''
-  el.style.cssText = `left:${b.x / z + to.x - host.scrollLeft}px;top:${b.y / z + to.y}px;width:${Math.round(to.w)}px;height:${Math.round(to.h)}px;border-radius:${r}px` + (x.t.ready ? `;--lens:url(#${x.id})` : '')
+  el.style.cssText = `left:${b.x / z + to.x}px;top:${b.y / z + to.y}px;width:${Math.round(to.w)}px;height:${Math.round(to.h)}px;border-radius:${r}px` + (x.t.ready ? `;--lens:url(#${x.id})` : '')
+  if (!x.t.ready) void x.t.wait.then(() => el.style.setProperty('--lens', `url(#${x.id})`))
   document.body.append(el); host.dataset.fly = ''
+  // 鼓起、拉长都按像素封顶，不然长条的列表项会胀出去一大截
+  const grow = (k: number, size: number, cap: number) => 1 + Math.min(k * size, cap) / size, [lng, wid] = along === 'x' ? [to.w, to.h] : [to.h, to.w]
   const dx = from.x + from.w / 2 - to.x - to.w / 2, dy = from.y + from.h / 2 - to.y - to.h / 2, { pos, out } = path(dist, -(vx * dx + vy * dy) / dist ** 2), n = Math.ceil(out.length / 4)
   const keys = Array.from({ length: n + 1 }, (_, i) => {
-    const { p, s, up } = i === n ? { p: 1, s: 0, up: 0 } : out[i * 4], q = 1 - p, main = (1 + .1 * up) * (1 + s), side = (1 + .2 * up) * (1 - s * .55), w = 1 + (from.w / to.w - 1) * Math.max(0, q), h = 1 + (from.h / to.h - 1) * Math.max(0, q)
+    const { p, s, up } = i === n ? { p: 1, s: 0, up: 0 } : out[i * 4], q = 1 - p, main = grow(.1 * up, lng, 8 * up) * grow(s, lng, 26), side = grow(.2 * up, wid, 10 * up) * (2 - grow(s * .55, wid, 9)), w = 1 + (from.w / to.w - 1) * Math.max(0, q), h = 1 + (from.h / to.h - 1) * Math.max(0, q)
     return { transform: `translate(${(dx * q).toFixed(2)}px, ${(dy * q).toFixed(2)}px) scale(${(w * (along === 'x' ? main : side)).toFixed(4)}, ${(h * (along === 'x' ? side : main)).toFixed(4)})` }
   })
   const me: Fly = { el, to, dx, dy, t0: performance.now(), pos, end() { if (flying.get(host) !== me) return; flying.delete(host); delete host.dataset.fly; el.remove() } }
@@ -201,18 +203,30 @@ export function fly(host: HTMLElement, from: Box, to: Box, pink: boolean, rest: 
   step()
   a.onfinish = () => { if (flying.get(host) !== me) return; flying.delete(host); delete host.dataset.fly; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, fill: 'forwards' }).onfinish = () => el.remove() }
 }
-/** host 里带 data-pick 的就是选中块。key 变了就从旧位置飞到新位置；选中块的 --fly 写 pink 是粉的，不写是无色 */
-export function useFly(host: RefObject<HTMLElement | null>, key: unknown) {
-  const last = useRef<{ key: unknown; box?: Box }>({ key })
-  const pick = () => host.current?.querySelector<HTMLElement>(':scope > [data-pick]'), box = (e: HTMLElement) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })
-  // 这时 DOM 还没换，量到的是旧位置
-  if (last.current.key !== key) { const e = pick(); last.current = { key, box: e ? box(e) : undefined } }
-  useLayoutEffect(() => {
-    const e = pick(), from = last.current.box; if (!e) return
-    const pink = getComputedStyle(e).getPropertyValue('--fly').trim() === 'pink'
-    last.current.box = undefined
-    if (from) fly(host.current!, from, box(e), pink, parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0); else warmFly(box(e), pink)
-  }, [key])
-}
-/** 先把贴图解好，第一次切换就有折射 */
-export const warmFly = (b: Box, pink: boolean) => { if (b.w && b.h) flyLens(Math.round(b.w), Math.round(b.h), Math.round(Math.min(b.w / 2, b.h / 2, 21)), pink) }
+
+/** 带 data-picks 的容器里，一项取消选中、另一项选中，镜片就从旧的飞到新的。页面只加这个属性，不用写代码。
+ *  选中看 aria-current / aria-selected / aria-pressed；容器或选中项上的 --fly 写 pink 是粉的，不写是无色 */
+const PICKS = ['aria-current', 'aria-selected', 'aria-pressed'], isOn = (v: string | null) => v !== null && v !== 'false'
+const radius = (w: number, h: number) => Math.round(Math.min(w / 2, h / 2, 21)), isPink = (e: Element) => getComputedStyle(e).getPropertyValue('--fly').trim() === 'pink'
+new MutationObserver((list) => {
+  const moved = new Map<HTMLElement, { from?: HTMLElement; to?: HTMLElement }>()
+  for (const m of list) {
+    const e = m.target as HTMLElement, host = e.closest<HTMLElement>('[data-picks]'), now = isOn(e.getAttribute(m.attributeName!)); if (!host || now === isOn(m.oldValue)) continue
+    const x = moved.get(host) ?? {}; x[now ? 'to' : 'from'] = e; moved.set(host, x)
+  }
+  for (const [host, { from, to }] of moved) {
+    if (!from?.isConnected || !to?.isConnected) continue
+    const b = host.getBoundingClientRect(), z = b.width / host.offsetWidth || 1
+    const box = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return { x: (r.x - b.x) / z, y: (r.y - b.y) / z, w: r.width / z, h: r.height / z } }
+    const a = box(from), t = box(to)
+    // 旧的那项已经滚出可见范围：从边上飞进来，不从列表外面穿过
+    if (host.scrollHeight > host.clientHeight + 1) a.y = Math.max(0, Math.min(host.clientHeight - a.h, a.y))
+    if (host.scrollWidth > host.clientWidth + 1) a.x = Math.max(0, Math.min(host.clientWidth - a.w, a.x))
+    fly(host, a, t, isPink(to), parseFloat(getComputedStyle(to).borderTopLeftRadius) || 0)
+  }
+}).observe(document.documentElement, { subtree: true, attributeFilter: PICKS, attributeOldValue: true })
+// 手指按下时先把折射贴图解好，松手切换时就能用上
+addEventListener('pointerdown', (ev) => {
+  const e = (ev.target as Element).closest?.<HTMLElement>('[data-picks] :is(button, a)'); if (!e || flatNow()) return
+  const w = e.offsetWidth, h = e.offsetHeight; if (w && h) flyLens(Math.round(w), Math.round(h), radius(w, h), isPink(e))
+}, { capture: true, passive: true })

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Check, UserX } from 'lucide-react'
+import { UserX } from 'lucide-react'
 import type { FeedCard, VideoTags } from '../../../main/features/_feed-core'
 import { Button, Dialog, ErrorState, Skeleton } from '@/ui'
 import { block, clean } from './store'
@@ -23,8 +23,8 @@ export function Dislike({ v, onClose }: { v: FeedCard; onClose(): void }) {
     <h4 className={s.label}>屏蔽标签</h4>
     {q.isPending ? <div className={s.chips}>{[64, 88, 56, 104, 72, 60, 92].map((w, i) => <Skeleton key={i} w={w} h={32} style={{ borderRadius: 'var(--r-full)' }} />)}</div>
       : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      : q.data.tags.length ? <div className={s.chips}>{q.data.tags.map((t) => { const on = picked.includes(t.name); return <button key={t.name} type="button" aria-pressed={on} className={s.chip} onClick={() => pick(on ? picked.filter((x) => x !== t.name) : [...picked, t.name])}>{on && <Check size={14} />}{t.name}{t.kind === 'zone' && <small>分区</small>}</button> })}</div>
+      : q.data.tags.length ? <div className={s.chips}>{q.data.tags.map((t) => { const on = picked.includes(t.name); return <button key={t.name} type="button" data-press="" data-tint={on || undefined} aria-pressed={on} className={s.chip} onClick={() => pick(on ? picked.filter((x) => x !== t.name) : [...picked, t.name])}>{t.name}{t.kind === 'zone' && <small>分区</small>}</button> })}</div>
       : <p className={s.hint}>这条视频没有标签</p>}
-    {!!owner?.mid && <><h4 className={s.label}>屏蔽 UP 主</h4><div className={s.chips}><button type="button" aria-pressed={up} className={s.chip} onClick={() => setUp(!up)}>{up ? <Check size={14} /> : <UserX size={14} />}{owner.name}</button></div></>}
+    {!!owner?.mid && <><h4 className={s.label}>屏蔽 UP 主</h4><div className={s.chips}><button type="button" data-press="" data-tint={up || undefined} aria-pressed={up} className={s.chip} onClick={() => setUp(!up)}><UserX size={14} />{owner.name}</button></div></>}
   </Dialog>
 }

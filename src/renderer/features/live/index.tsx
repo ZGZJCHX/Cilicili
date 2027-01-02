@@ -89,7 +89,7 @@ export default function LivePage() {
     <div className={s.filter}>
       <div className={s.tabsRow}><Tabs value={area.parent} options={[{ value: 0, label: '推荐' }, ...(tree.data ?? []).map((a) => ({ value: a.id, label: a.name }))]} onChange={(v) => { setArea({ parent: v, sub: 0 }); setAllSubs(false) }} /></div>
       {subs.length > 0 && <div className={s.subs}>
-        <div ref={chipRow} data-all={allSubs || undefined} className={cx(s.chips, allSubs && s.all)} role="tablist">
+        <div ref={chipRow} data-picks="" data-all={allSubs || undefined} className={cx(s.chips, allSubs && s.all)} role="tablist">
           {chips.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === area.sub} onClick={() => { setArea({ parent: area.parent, sub: x.id }); setAllSubs(false) }}>{x.name}</button>)}
         </div>
         {(over || allSubs) && <Button small kind="ghost" aria-expanded={allSubs} onClick={() => setAllSubs(!allSubs)}>{allSubs ? '收起' : '全部分区'}</Button>}

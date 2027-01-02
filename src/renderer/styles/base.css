@@ -41,7 +41,9 @@ h1, h2, h3, h4, b, strong, .title { font-family: var(--font-title); font-weight:
 .tint { background: var(--tint); box-shadow: var(--tint-rim); }
 /* 有色玻璃：压在画面上的粉色按钮。背后的明暗由滤镜换成同一种粉的深浅（ui/glass.tsx 的 DYE），自己的粉盖在上面；按下时盖得薄，背后的图案透出来，整块也亮一截 */
 .dye { --soft: .6; --dye: #fb7299b8; background: var(--dye); backdrop-filter: var(--lens, blur(2px)); box-shadow: var(--dye-shadow); color: #fff; text-shadow: var(--on-tint-shade); transition: background-color var(--t-mid) var(--ease), scale var(--t-spring) var(--spring), box-shadow var(--t-mid); } .dye:hover { --dye: #ff86a8a6; } .dye[data-down] { --dye: #ff8fb073; scale: 1.1; }
-/* 飞行中的选中块（ui/glass.tsx） */
+/* 飞行中的选中块（ui/glass.tsx）。这时选中项先当没选中画，被镜片盖住才变色 */
+[data-fly] :is([aria-current]:not([aria-current='false']), [aria-selected='true'], [aria-pressed='true']) { background: none !important; box-shadow: none !important; color: var(--text-2) !important; text-shadow: none !important; transition: none !important; }
+.fly[data-pink] { background-color: #fb7299; } .fly[data-pink][style*='--lens'] { background-color: #fff0; }
 .fly { position: fixed; z-index: 2000; pointer-events: none; will-change: transform; backdrop-filter: var(--lens, brightness(1.15)); background: radial-gradient(120% 70% at 50% 0, #ffffff24, #fff0 70%), radial-gradient(120% 60% at 50% 100%, #ffffff1f, #fff0 70%); box-shadow: var(--fly-rim); }
 /* 按下时从触点亮起（ui/glass.tsx 临时放进来） */
 .lit { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(circle var(--d) at var(--x) var(--y), #ffffff4d, var(--far, #ffffff07)); } [data-theme='light'] .lit { background: radial-gradient(circle var(--d) at var(--x) var(--y), #ffffffb3, var(--far, #ffffff12)); } nav.glass .lit { --far: #fff0; } /* 粉玻璃的光带一点粉，白光会发灰 */ :root .dye .lit, :root [data-tint] .lit { background: radial-gradient(circle calc(var(--d) * 2) at var(--x) var(--y), #ffc4d78c, #ffa3bf26); z-index: -1; }

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock, Copy, RefreshCw, UserRound, EllipsisVertical, LoaderCircle, Search, X } from 'lucide-react'
 import s from './ui.module.css'
-import { useFly } from './glass'
+import './glass'
 import { count, duration, ago, img } from '@/lib/format'
 import { ApiError, A, api } from '@/lib/api'
 import type { VideoItem } from '@/lib/types'
@@ -56,16 +56,15 @@ export function Tip({ text, side, children }: { text: string; /** 竖排的按�
 export interface Option<T extends string | number> { value: T; label: ReactNode; count?: number | string }
 function useTrack(value: unknown, options: Option<any>[]) {
   const at = options.findIndex((o) => o.value === value), box = useRef<HTMLDivElement>(null)
-  useFly(box, at)
   // 标签太多放不下时，把选中的滚进来
   useLayoutEffect(() => { const e = box.current, b = e?.querySelector<HTMLElement>('[aria-selected=true]'); if (!e || !b || e.scrollWidth <= e.clientWidth) return; const l = b.offsetLeft - 48, r = b.offsetLeft + b.offsetWidth + 48; if (l < e.scrollLeft) e.scrollLeft = l; else if (r > e.scrollLeft + e.clientWidth) e.scrollLeft = r - e.clientWidth }, [at])
   return { ref: box }
 }
 export function Tabs<T extends string | number>({ value, options, onChange, className }: { value: T; options: Option<T>[]; onChange(v: T): void; className?: string }) {
-  return <div role="tablist" {...useTrack(value, options)} className={cx(s.track, s.tabs, className)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} className={s.tab} onClick={() => onChange(o.value)}>{o.label}{o.count !== undefined && <small className="num">{typeof o.count === 'number' ? count(o.count) : o.count}</small>}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} data-pick="" aria-hidden />}</div>
+  return <div role="tablist" data-picks="" {...useTrack(value, options)} className={cx(s.track, s.tabs, className)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} className={s.tab} onClick={() => onChange(o.value)}>{o.label}{o.count !== undefined && <small className="num">{typeof o.count === 'number' ? count(o.count) : o.count}</small>}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} aria-hidden />}</div>
 }
 export function Segmented<T extends string | number>({ value, options, onChange }: { value: T; options: Option<T>[]; onChange(v: T): void }) {
-  return <div role="tablist" {...useTrack(value, options)} className={cx(s.track, s.seg)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} data-pick="" aria-hidden />}</div>
+  return <div role="tablist" data-picks="" {...useTrack(value, options)} className={cx(s.track, s.seg)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} aria-hidden />}</div>
 }
 export function Select<T extends string | number>({ value, options, onChange, label, small }: { value: T; options: Option<T>[]; onChange(v: T): void; label?: string; /** 28 高，只在没有分段、输入框的小地方用 */ small?: boolean }) {
   return <Button small={small} aria-label={label} onClick={(e) => openMenu(e.currentTarget, options.map((o) => ({ label: o.label, on: o.value === value, onClick: () => onChange(o.value) })))}>{label && <span style={{ color: 'var(--text-3)' }}>{label}</span>}{options.find((o) => o.value === value)?.label}<ChevronDown size={14} /></Button>
