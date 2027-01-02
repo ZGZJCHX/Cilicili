@@ -3,7 +3,7 @@
  *  免安装版只提示，不下载。更新源写在 resources/app-update.yml，由 scripts/pack.mjs 生成 */
 import { app, shell } from 'electron'
 import { CancellationToken, NsisUpdater } from 'electron-updater'
-import { spawn } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { UpdateState } from '@shared/ipc'
@@ -84,7 +84,8 @@ export function waitInstall() {
   const q = app.isPackaged ? readJson<Quiet>(QUIET_MARK) : null
   if (!midInstall(q, app.getVersion(), process.argv, Date.now())) return false
   const ps = `for($i=0; $i -lt 80 -and (Get-Process | Where-Object { $_.Path -eq $env:CILI_SETUP }); $i++) { Start-Sleep -Milliseconds 300 }; Start-Process $env:CILI_EXE -ArgumentList '${WAITED}'`
-  spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { detached: true, windowsHide: true, stdio: 'ignore', cwd: app.getPath('temp'), env: { ...process.env, CILI_SETUP: q!.file, CILI_EXE: process.execPath } }).unref()
+  // 要隔一层 cmd start：直接脱离控制台的 powershell 会什么都不做就退出，不脱离又会跟着这边一起结束
+  spawnSync('cmd.exe', ['/d', '/s', '/c', `"start "" /b powershell.exe -NoProfile -NonInteractive -Command "${ps}""`], { windowsVerbatimArguments: true, windowsHide: true, stdio: 'ignore', cwd: app.getPath('temp'), env: { ...process.env, CILI_SETUP: q!.file, CILI_EXE: process.execPath } })
   return true
 }
 /** 在托盘里、没在播、没有上传和 agent 任务、也没有写到一半的字，就悄悄装好，再点开就是新版 */
