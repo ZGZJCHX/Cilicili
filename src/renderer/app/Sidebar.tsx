@@ -29,17 +29,17 @@ export function Sidebar() {
   const unread = useUnread((x) => x.total), panel = usePanel((x) => x.messages)
   const hasNew = usePins((x) => x.pins.some((p) => pinsApi.hasNew(x, p.mid)))
   // 用普通函数而不是组件：每次重画都保留同一个按钮，选中块才能滑过去
-  const item = ({ n, label, icon, on, dot }: { n: RouteName; label: string; icon: ReactNode; on: boolean; dot?: boolean }) => <button key={n} className={s.item} aria-current={on ? 'page' : undefined} onClick={() => (nav.go as any)(n, {})}>{icon}{label}{dot && !on && <span className={s.badge} style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)' }} />}</button>
+  const item = ({ n, label, icon, on, dot }: { n: RouteName; label: string; icon: ReactNode; on: boolean; dot?: boolean }) => <button key={n} className={s.item} aria-current={on ? 'page' : undefined} onClick={() => (nav.go as any)(n, {})}>{icon}{label}{dot && !on && <span data-dot="" className={s.badge} style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)' }} />}</button>
   const mine = route.name === 'space' && !!me && Number(route.params.mid) === Number(me.mid)
   const foot = ({ id, label, icon, on, panel, onClick, badge = 0 }: { /** 文字会变的按钮要给，换字时才不会被重建 */ id?: string; label: string; icon: ReactNode; on?: boolean; panel?: boolean; onClick(): void; badge?: number }) => <Tip key={id ?? label} side="right" text={label}><button aria-label={label} aria-current={on ? 'page' : undefined} aria-expanded={panel} onClick={onClick}>{icon}<span className={s.badge}><Dot n={badge} /></span></button></Tip>
   return <nav data-picks="" className={cx('glass', s.side)}>
     {['home', 'live', 'bangumi', 'following', 'library', 'creator', 'settings'].includes(route.name) || mine ? <i data-plate="" className={s.sel} aria-hidden /> : null}
-    {item({ n: 'home', label: '首页', icon: <HomeIcon on={route.name === 'home'} />, on: route.name === 'home' })}
-    {item({ n: 'following', label: '动态', icon: <FanIcon on={route.name === 'following'} />, on: route.name === 'following', dot: hasNew })}
-    {item({ n: 'bangumi', label: '追番', icon: <BangumiIcon on={route.name === 'bangumi'} />, on: route.name === 'bangumi' })}
-    {item({ n: 'live', label: '直播', icon: <LiveIcon on={route.name === 'live'} />, on: route.name === 'live' })}
-    {item({ n: 'library', label: '我的', icon: <MineIcon on={route.name === 'library'} />, on: route.name === 'library' })}
-    {item({ n: 'creator', label: '创作', icon: <CreateIcon on={route.name === 'creator'} />, on: route.name === 'creator' })}
+    {item({ n: 'home', label: '首页', icon: <HomeIcon />, on: route.name === 'home' })}
+    {item({ n: 'following', label: '动态', icon: <FanIcon />, on: route.name === 'following', dot: hasNew })}
+    {item({ n: 'bangumi', label: '追番', icon: <BangumiIcon />, on: route.name === 'bangumi' })}
+    {item({ n: 'live', label: '直播', icon: <LiveIcon />, on: route.name === 'live' })}
+    {item({ n: 'library', label: '我的', icon: <MineIcon />, on: route.name === 'library' })}
+    {item({ n: 'creator', label: '创作', icon: <CreateIcon />, on: route.name === 'creator' })}
     <NowPlaying />
     <div className={s.foot}>
       {me?.isLogin ? foot({ label: me.uname, icon: <Avatar src={me.face} size={32} />, on: mine, onClick: () => nav.go('space', { mid: me.mid }) })

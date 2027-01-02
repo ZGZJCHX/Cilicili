@@ -85,7 +85,7 @@ export function Img({ src, w, h, className, style, alt = '', eager }: { src?: st
   return <div className={cx(s.imgbox, className)} style={style}>{src && <img src={img(src, w, h)} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" data-ok={ok || undefined} onLoad={() => set(true)} />}</div>
 }
 export const Avatar = ({ src, size = 36, mid, name = '' }: { src?: string; size?: number; mid?: number; name?: string }) => {
-  const el = <img className={s.avatar} src={img(src || 'https://i0.hdslb.com/bfs/face/member/noface.jpg', size, size)} width={size} height={size} alt={name} loading="lazy" />
+  const el = <img className={s.avatar} crossOrigin="anonymous" src={img(src || 'https://i0.hdslb.com/bfs/face/member/noface.jpg', size, size)} width={size} height={size} alt={name} loading="lazy" />
   return mid ? <button type="button" aria-label={name + ' 的空间'} style={{ flex: 'none' }} onClick={(e) => { e.stopPropagation(); nav.go('space', { mid }) }}>{el}</button> : el
 }
 

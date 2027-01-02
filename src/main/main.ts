@@ -113,7 +113,7 @@ function openPlayer(route: unknown) {
   wire(w)
   w.loadURL(START + '?window=player')
 }
-const PREFS = () => ({ preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, webviewTag: true, backgroundThrottling: false, spellcheck: false })
+const PREFS = () => ({ /* 提前渲染镜片用，见 renderer/ui/bake.ts */ enableBlinkFeatures: 'CanvasDrawElement', preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, webviewTag: true, backgroundThrottling: false, spellcheck: false })
 
 function createWindow(hidden = false) {
   const f = path.join(dataDir(), 'window.json')

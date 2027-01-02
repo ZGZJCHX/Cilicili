@@ -3,6 +3,7 @@
  *  只在出现和尺寸变化时算；元素和背后都不动时没有任何重绘。--lens 没好之前 base.css 先用普通模糊顶着。
  *  剖面和斯涅尔公式的思路来自 kube.io/blog/liquid-glass-css-svg，位移图做法参考 github.com/archisvaze/liquid-glass，没有搬代码。 */
 import { IS_PLAYER } from '@/lib/nav'
+import { bake, canBake, snap, warm, type Shot, type Strip } from './bake'
 import { flatNow } from './tilt'
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -110,7 +111,7 @@ const wear = (e: HTMLElement) => { if (!worn.has(e)) { worn.set(e, {}); ro.obser
 if (IS_PLAYER) document.documentElement.dataset.video = ''
 else {
   document.querySelectorAll<HTMLElement>(GLASS).forEach(wear)
-  new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement) { if (n.matches(GLASS)) wear(n); n.querySelectorAll<HTMLElement>(GLASS).forEach(wear) } }).observe(document.body, { childList: true, subtree: true })
+  new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement) { if (n.matches(GLASS)) wear(n); n.querySelectorAll<HTMLElement>(GLASS).forEach(wear) } }).observe(document.documentElement /* 窗口按钮挂在 body 外面 */, { childList: true, subtree: true })
   // 深浅两套棱的亮度不同（--lift）
   new MutationObserver(() => { for (const e of [...worn.keys()]) fit(e) }).observe(document.documentElement, { attributeFilter: ['data-theme'] })
 }
@@ -169,12 +170,35 @@ function copy(host: HTMLElement, item: HTMLElement, lo: number, hi: number, side
     c.append(k)
   }
   c.querySelectorAll('.lit, [data-plate]').forEach((e) => e.remove())
-  c.querySelectorAll('button, a').forEach((e) => e.setAttribute(attr, 'true')); c.querySelectorAll('img').forEach((e) => { e.loading = 'eager'; e.decoding = 'sync' })
+  c.querySelectorAll('button, a').forEach((e) => e.setAttribute(attr, 'true')); c.querySelectorAll('img').forEach((e) => { e.crossOrigin = 'anonymous'; e.loading = 'eager'; e.decoding = 'sync' })
   c.classList.remove('clear', 'float', 'dye'); delete c.dataset.picks; delete c.dataset.fly; c.dataset.copy = ''; c.removeAttribute('id')
   // 拷贝挂在 body 下，靠外层页面才有的字体、留白和变量要带过去
   const st = getComputedStyle(host), { font, letterSpacing, color, padding, gap } = st
   for (const k of ['--bubble-ink', '--text', '--text-2', '--text-3']) c.style.setProperty(k, st.getPropertyValue(k))
   Object.assign(c.style, { font, letterSpacing, color, padding, gap, position: 'absolute', inset: '0 auto auto 0', margin: '0', maxWidth: 'none', maxHeight: 'none', width: host.offsetWidth + 'px', height: host.offsetHeight + 'px' })
+  return c
+}
+/** 屏幕刷新率：提前画的帧数跟它一致，镜片和里面的图才不会错拍 */
+let hz = 120
+const clock = () => { const t: number[] = [], k = (x: number) => { t.push(x); if (t.length < 24) requestAnimationFrame(k); else { const d = t.slice(1).map((v, i) => v - t[i]).sort((a, b) => a - b)[6]; if (d > 3) hz = Math.min(240, Math.max(60, Math.round(1000 / d))) } }; requestAnimationFrame(k) }
+/** 每个容器的底图。鼠标移上来就画，按下去时已经好了；内容会变，所以每次移上来重画 */
+const strips = new WeakMap<HTMLElement, { at: number; strip?: Strip; wait: Promise<Strip | undefined> }>()
+function ready(host: HTMLElement) {
+  const old = strips.get(host); if (old && performance.now() - old.at < 1500) return old
+  const item = PICKS.map((k) => [...host.querySelectorAll<HTMLElement>(`[${k}]`)].find((e) => isOn(e.getAttribute(k)))).find(Boolean); if (!item || !canBake) return
+  const c = copy(host, item, -1e9, 1e9, 'y'), x: NonNullable<typeof old> = { at: performance.now(), strip: undefined, wait: Promise.resolve(undefined) }
+  c.style.position = 'static'; c.dataset.theme = host.closest<HTMLElement>('[data-theme]')?.dataset.theme
+  x.wait = snap(c, host.offsetWidth, host.offsetHeight, () => { c.scrollTop = host.scrollTop; c.scrollLeft = host.scrollLeft }).then((v) => (x.strip = v))
+  strips.set(host, x); return x
+}
+if (canBake) setTimeout(() => requestIdleCallback(() => { clock(); warm() }, { timeout: 4000 }), 2500)
+for (const k of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(k, (ev) => { const h = (ev.target as Element).closest?.<HTMLElement>('[data-picks]'); if (h && !flatNow() && !flying.has(h)) ready(h) }, { passive: true })
+/** 容器背后看上去是什么颜色：从里往外把半透明的底色叠起来，叠到不透明为止 */
+const rgba = (v: string) => v.match(/rgba?\(([^)]+)\)/)?.[1].match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0]
+const onto = (base: number[], top: string) => { const [r, g, b, a = 1] = rgba(top); return base.map((v, i) => v * (1 - a) + [r, g, b][i] * a) }
+function behind(host: HTMLElement) {
+  let c = [0, 0, 0], left = 1
+  for (let e: HTMLElement | null = host; e && left > .01; e = e.parentElement) { const v = rgba(getComputedStyle(e).backgroundColor), a = v[3] ?? 1; c = c.map((x, i) => x + v[i] * a * left); left *= 1 - a }
   return c
 }
 /** from、to 是选中块在 host 可见范围里的位置（缩放前的像素）。host 的 data-fly：空 = 飞行中，真的选中块藏起来、选中项先当没选中画；land = 刚落地，不许有过渡 */
@@ -188,30 +212,43 @@ function fly(host: HTMLElement, item: HTMLElement, from: Box, to: Box) {
   const pink = isPink(item), make = (c: string, ...kids: HTMLElement[]) => { const e = document.createElement('i'); e.className = c; e.append(...kids); return e }
   // 底色、边、圆角直接抄静止的那块，落地时换回去看不出来
   host.dataset.fly = 'land'
-  const st = getComputedStyle(host.querySelector(':scope > [data-plate]') ?? item), face = { backgroundColor: st.backgroundColor, backgroundImage: st.backgroundImage }, skin = { ...face, boxShadow: st.boxShadow }, round = st.borderTopLeftRadius
+  const st = getComputedStyle(host.querySelector(':scope > [data-plate]') ?? item), skin = { backgroundColor: st.backgroundColor, backgroundImage: st.backgroundImage, boxShadow: st.boxShadow }, round = st.borderTopLeftRadius
   const lo = (along === 'y' ? Math.min(from.y, to.y) : Math.min(from.x, to.x)) - 40, hi = (along === 'y' ? Math.max(from.y + from.h, to.y + to.h) : Math.max(from.x + from.w, to.x + to.w)) + 40
   const layer = () => { const e = make('fly-in', copy(host, item, lo * z, hi * z, along)); e.style.cssText = `left:${-to.x}px;top:${-to.y}px;transform-origin:${to.x + to.w / 2}px ${to.y + to.h / 2}px`; return e }
-  const inner = layer(), plate = make('fly-plate', inner), bent = pink ? layer() : null, ring = bent && make('fly-ring', bent), sheen = make('fly-sheen'), el = make('fly', plate, ...(ring ? [ring] : []), sheen)
-  Object.assign(plate.style, skin); if (ring) Object.assign(ring.style, face)
+  const inner = layer(), plate = make('fly-plate', inner), sheen = make('fly-sheen'), bed = behind(host), back = pink ? null : make('fly-back'), el = make('fly', ...(back ? [back] : []), plate, sheen)
+  // 无色的是半透明的，底下没弯的字会和弯了的叠成重影，垫一层和背后同色的底挡住；落平前退掉，到位时和静止的一样
+  Object.assign(plate.style, skin); if (back) back.style.background = `rgb(${bed.map(Math.round).join()})`
   el.ariaHidden = 'true'; el.inert = true; el.dataset.theme = host.closest<HTMLElement>('[data-theme]')?.dataset.theme
   el.style.cssText = `left:${hb.x / z + to.x}px;top:${hb.y / z + to.y}px;width:${to.w}px;height:${to.h}px;border-radius:${round}`
   document.body.append(el); host.dataset.fly = ''
-  for (const e of [inner, bent]) if (e) { e.firstElementChild!.scrollTop = host.scrollTop; e.firstElementChild!.scrollLeft = host.scrollLeft }
+  inner.firstElementChild!.scrollTop = host.scrollTop; inner.firstElementChild!.scrollLeft = host.scrollLeft
   // 鼓起、拉长都按像素封顶，不然长条的列表项会胀出去一大截
   const grow = (k: number, size: number, cap: number) => 1 + Math.min(k * size, cap) / size, [lng, wid] = along === 'x' ? [to.w, to.h] : [to.h, to.w]
   const dx = from.x + from.w / 2 - to.x - to.w / 2, dy = from.y + from.h / 2 - to.y - to.h / 2, { pos, out } = path(dist, -(vx * dx + vy * dy) / dist ** 2), n = Math.ceil(out.length / 4)
-  const at = Array.from({ length: n + 1 }, (_, i) => {
-    const { p, s, up } = i === n ? { p: 1, s: 0, up: 0 } : out[i * 4], q = 1 - p, main = grow(.1 * up, lng, 8 * up) * grow(s, lng, 26), side = grow(.2 * up, wid, 10 * up) * (2 - grow(s * .55, wid, 9)), w = 1 + (from.w / to.w - 1) * Math.max(0, q), h = 1 + (from.h / to.h - 1) * Math.max(0, q)
+  const pose = (i: number) => {
+    const { p, s, up } = i >= out.length ? { p: 1, s: 0, up: 0 } : out[i], q = 1 - p, main = grow(.1 * up, lng, 8 * up) * grow(s, lng, 26), side = grow(.2 * up, wid, 10 * up) * (2 - grow(s * .55, wid, 9)), w = 1 + (from.w / to.w - 1) * Math.max(0, q), h = 1 + (from.h / to.h - 1) * Math.max(0, q)
     return { x: dx * q, y: dy * q, sx: w * (along === 'x' ? main : side), sy: h * (along === 'x' ? side : main), up }
-  })
+  }
+  const at = Array.from({ length: n + 1 }, (_, i) => pose(i === n ? out.length : i * 4))
   type Step = (typeof at)[number]
+  // 中间放大多少：真机 1.15–1.2；长条的行按像素封顶，不然字会往两头跑
+  const zoom = Math.min(pink ? .15 : .1, 8 / Math.max(to.w, to.h))
   /** 抵消镜片自己的移动和缩放，再以镜片中心放大 k 倍 */
   const still = (k: (up: number) => number) => (f: Step) => ({ transform: `scale(${(k(f.up) / f.sx).toFixed(4)}, ${(k(f.up) / f.sy).toFixed(4)}) translate(${(-f.x).toFixed(2)}px, ${(-f.y).toFixed(2)}px)` })
   const play = (e: HTMLElement, key: (f: Step) => Keyframe) => e.animate(at.map(key), { duration: n / 60 * 1000, fill: 'forwards' })
   const a = play(el, (f) => ({ transform: `translate(${f.x.toFixed(2)}px, ${f.y.toFixed(2)}px) scale(${f.sx.toFixed(4)}, ${f.sy.toFixed(4)})` }))
-  play(inner, still((up) => (pink ? 1 + .1 * up : 1))), play(sheen, (f) => ({ opacity: f.up }))
-  // 边上那一圈压得更扁，能看到镜片外面一点的东西，像被折进来
-  if (ring && bent) { play(bent, still((up) => 1 - .24 * up)); play(ring, (f) => ({ opacity: Math.min(1, f.up * 1.3) })) }
+  play(inner, still((up) => 1 + zoom * up)), play(sheen, (f) => ({ opacity: f.up })); if (back) play(back, (f) => ({ opacity: Math.min(1, f.up * 5) }))
+  // 完整的折射：整段轨迹已知，一次画完，盖在平的那份上面。底图没好（键盘切换）就晚一两帧接上
+  const got = ready(host), full = (strip?: Strip) => {
+    if (!strip || !el.isConnected || a.playState === 'finished') return
+    const ms = n / 60 * 1000, N = Math.max(2, Math.round(ms / 1000 * hz)), cx = to.x + to.w / 2, cy = to.y + to.h / 2
+    const shots = Array.from({ length: N + 1 }, (_, i): Shot => { const f = pose(i === N ? out.length : Math.min(out.length - 1, Math.round(i / N * ms / 1000 * HZ))); return { x: cx + f.x, y: cy + f.y, sx: f.sx, sy: f.sy, up: f.up } })
+    const reel = bake(strip, shots, { w: to.w, h: to.h, r: parseFloat(round) || 0, zoom, pull: .43, rim: .24, split: .3, base: onto(onto(bed, skin.backgroundColor), skin.backgroundImage) }); if (!reel) return
+    reel.className = 'fly-reel'; plate.append(reel); inner.style.opacity = '0'
+    const roll = reel.animate(shots.map((_, i) => ({ transform: `translateY(${-i * to.h}px)`, easing: 'step-end' })), { duration: ms, fill: 'forwards' })
+    if (a.startTime !== null) roll.startTime = a.startTime
+  }
+  if (got?.strip) full(got.strip); else void got?.wait.then(full)
   // 不设起始时间：浏览器等这一帧真的画出来才一起开播。切页时主线程会忙上百毫秒，从现在算起会丢掉前半段
   const me: Fly = { el, to, dx, dy, a, pos, end() { if (flying.get(host) !== me) return; flying.delete(host); delete host.dataset.fly; el.remove() } }
   flying.set(host, me)
