@@ -97,7 +97,7 @@
   --rim-soft: inset 0 .6px .5px var(--soft-hi), inset 0 -.6px .5px var(--soft-lo), inset 0 4px 4px -3px var(--soft-in), inset 0 -4px 4px -3px var(--soft-in), inset 0 0 0 .5px var(--soft-hair), 0 0 0 .5px var(--soft-out);
   --rim-pink-soft: inset 0 .6px .5px #ffa9c6, inset 0 -.6px .5px #ffa0bf, inset 0 4px 4px -3px #ff9dbd80, inset 0 -4px 4px -3px #ff9dbd80;
   /* 外面那圈暗线：白底上亮边看不见，靠它和投影显形 */ --dye-shadow: var(--rim-pink-soft), 0 0 0 .5px var(--out-pink), var(--drop);
-  /* 飞行的透镜：一圈细亮边、上下内侧各一道弧光，投影比平时远 */ --fly-rim: inset 0 0 0 .5px #ffffff6b, inset 0 1.5px 2px -.5px #ffffffb3, inset 0 -1.5px 2px -.5px #ffffff80, inset 0 0 8px 1px #0000001f, 0 0 0 .5px #00000038, var(--drop);
+  /* 飞行的透镜：一圈细亮边、上下内侧各一道弧光，投影比平时远 */ --fly-rim: inset 0 1px 1.5px -.25px #ffffff80, inset 0 -1px 1.5px -.25px #ffffff59, inset 0 5px 6px -4px #ffffff59, inset 0 -5px 6px -4px #ffffff40, var(--drop);
   --tint-fill: var(--tint-strong); --on-tint: #fff; --on-tint-shade: 0 1px 2px #a82a5480, 0 0 4px #c23a6a59;
   --tint-strong-rim: var(--rim-pink), 0 0 0 .5px var(--out-pink), 0 1px 2px #0000002e, 0 3px 10px #00000029; --tint-fill-rim: var(--tint-strong-rim); --tint-say-rim: var(--rim-pink);
 }
