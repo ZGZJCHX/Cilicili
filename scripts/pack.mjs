@@ -44,6 +44,9 @@ if (dist) {
     win: { icon, target: ['nsis', 'zip'], signAndEditExecutable: false, artifactName: 'Cilicili-${version}-win-x64.${ext}' },
     nsis: { oneClick: false, perMachine: false, allowElevation: false, allowToChangeInstallationDirectory: true, installerLanguages: ['zh_CN'], language: '2052', shortcutName: 'Cilicili', artifactName: 'Cilicili-${version}-setup.${ext}', installerIcon: icon, uninstallerIcon: icon, deleteAppDataOnUninstall: false },
   }))
+  // 同名的 zip 在，electron-builder 就不重做，会把旧代码发出去
+  const mine = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version
+  for (const f of fs.existsSync(to) ? fs.readdirSync(to) : []) if (f.startsWith(`Cilicili-${mine}-`)) fs.rmSync(path.join(to, f))
   execFileSync('npx', ['--yes', 'electron-builder@26.18.0', '--win', '--x64', '--prepackaged', `"${out}"`, '--config', `"${conf}"`, '--publish', 'never'], { cwd: root, stdio: 'inherit', shell: true })
   fs.rmSync(conf)
   console.log(fs.readdirSync(to).filter((f) => /\.(exe|zip|blockmap|yml)$/.test(f) && !f.startsWith('builder-')).map((f) => `${path.join(to, f)}  ${(fs.statSync(path.join(to, f)).size / 2 ** 20).toFixed(1)} MB`).join('\n'))
