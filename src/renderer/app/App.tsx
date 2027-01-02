@@ -50,7 +50,7 @@ function Header() {
   // 进出动态页时，logo 和标签跟着 UP 卡一起滑，不跳
   const left = useRef<number>(undefined), rail = route.name === 'following'
   useLayoutEffect(() => { const el = brand.current!, x = el.offsetLeft; if (left.current !== undefined) slide(el, 0, { from: left.current - x }); const keep = () => { left.current = el.offsetLeft }; keep(); addEventListener('resize', keep); return () => removeEventListener('resize', keep) }, [rail])
-  return <header ref={bar} className={s.top} data-topbar><div className={s.edge} aria-hidden /><div ref={brand} className={s.lead}>
+  return <header ref={bar} className={s.top} data-topbar><div className={s.edge} aria-hidden /><div ref={brand} className={s.lead} data-lead>
     {!root && index > 0 && <div className={cx('clear', s.back)}><IconButton label="返回" onClick={nav.back}><ArrowLeft size={20} /></IconButton></div>}
     <div className={s.brand}><button className={s.logo} aria-label="回到首页" onClick={() => nav.go('home')}><svg width="79" height="36" viewBox="0 0 2240 1024" fill="var(--accent)" aria-hidden><path d={LOGO} /></svg></button>
     {tabs && <Tabs key={tabs.options.map((o) => o.value).join()} {...tabs} className={s.htabs} />}</div></div>

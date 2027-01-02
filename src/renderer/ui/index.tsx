@@ -89,10 +89,10 @@ export const Avatar = ({ src, size = 36, mid, name = '' }: { src?: string; size?
   return mid ? <button type="button" aria-label={name + ' 的空间'} style={{ flex: 'none' }} onClick={(e) => { e.stopPropagation(); nav.go('space', { mid }) }}>{el}</button> : el
 }
 
-/** 关闭后再留 90ms 用来淡出。返回 [要不要渲染, 是否正在离开] */
-function usePresence(open: boolean) {
+/** 关闭后再留一会儿用来退场，默认 90ms。返回 [要不要渲染, 是否正在离开] */
+export function usePresence(open: boolean, ms = 90) {
   const [keep, set] = useState(open)
-  useEffect(() => { if (open) return set(true); const t = setTimeout(() => set(false), 90); return () => clearTimeout(t) }, [open])
+  useEffect(() => { if (open) return set(true); const t = setTimeout(() => set(false), ms); return () => clearTimeout(t) }, [open])
   return [open || keep, !open && keep] as const
 }
 

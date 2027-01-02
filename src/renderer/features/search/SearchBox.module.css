@@ -1,12 +1,17 @@
-.box { position: relative; width: 100%; }
+/* 点开时：宽到 --so，移到内容区正中（左边让开标签 --lead）。位移和变宽同一条曲线，略冲过头再回来 */
+.box { --so: clamp(var(--sw), var(--vw) * .36, 560px); --mid: calc(var(--sr) - (var(--vw) - var(--main) - var(--so)) / 2); --left: calc(var(--lead, 0px) + 32px - (var(--vw) - var(--sr) - var(--so)));
+  position: relative; left: 100%; width: var(--sw); margin-left: calc(var(--sw) * -1); transition: width var(--t-glide) var(--spring), margin-left var(--t-glide) var(--spring), translate var(--t-glide) var(--spring); }
+.box[data-open] { width: var(--so); margin-left: calc(var(--so) * -1); translate: min(0px, max(var(--mid), var(--left))) 0; }
 /* 材质和圆角来自全局 class clear；高度和顶栏的标签胶囊一致 */
-.field { position: relative; display: flex; align-items: center; gap: 8px; height: var(--cap); padding: 0 8px 0 16px; color: var(--text-3); transition: box-shadow var(--t-mid); }
+.field { position: relative; display: flex; align-items: center; gap: 8px; height: var(--cap); padding: 0 8px 0 16px; color: var(--text-3); transition: box-shadow var(--t-mid), background-color var(--t-mid);
+  /* 比别的清玻璃实：它横在顶上那条模糊里，太透就像把那条切断了，底下的字也会和输入的字叠在一起（用户 2027-01-02）。盖 76% 深灰、68% 白，是系统常规玻璃的数 */ --mat-clear: #2a2b2fc2; --soft: 2; } :global([data-theme='light']) .field { --mat-clear: #fbfcfdad; }
 /* 鼠标点进来：玻璃自己亮起来、投影加深，不画圈；键盘进来（data-kbd，ui/glass.tsx 记）和提高对比度时才在玻璃外面画圈 */
-.field:focus-within { background: linear-gradient(#ffffff08, #ffffff08), var(--mat-clear); box-shadow: inset 0 2px 1px -1px var(--hi), var(--rim), var(--drop-over); color: var(--text-2); }
+.field:focus-within { background: linear-gradient(#ffffff08, #ffffff08), var(--mat-clear); box-shadow: var(--rim), var(--drop-over); color: var(--text-2); }
 :global(html[data-kbd]) .field:focus-within { outline: 2px solid var(--text-3); outline-offset: 2px; } @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .field:focus-within { background: var(--mat-rest); box-shadow: var(--clear-shadow); } } @media (prefers-contrast: more) { .field:focus-within { outline: 2px solid var(--text); outline-offset: 2px; } }
 .field input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; color: var(--text); }
 .field input::placeholder { color: inherit; }
-.drop { position: absolute; z-index: 600; right: 0; width: max(100%, 460px); top: calc(100% + 8px); max-height: min(70vh, 620px); overflow: auto; padding: 6px; border-radius: var(--r-lg); transform-origin: calc(100% - 150px) 0; animation: drop var(--t-spring) var(--spring); } @keyframes drop { from { opacity: 0; scale: .8 .5; } 20% { opacity: 1; } }
+.drop { position: absolute; z-index: 600; right: 0; width: var(--so); top: calc(100% + 8px); max-height: min(70vh, 620px); overflow: auto; padding: 6px; border-radius: var(--r-lg); transform-origin: 50% -30px; animation: drop var(--t-glide) var(--spring); } @keyframes drop { from { opacity: 0; scale: .7 .3; } 20% { opacity: 1; } }
+/* 收起：缩回搜索框里。先缩再淡，最后 60ms 才看不见 */ .drop[data-leave] { overflow: hidden; pointer-events: none; animation: undrop var(--t-mid) var(--ease) forwards; } @keyframes undrop { 60% { opacity: 1; } to { opacity: 0; scale: .7 .2; } }
 .drop header { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px 8px; font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 500; font-family: var(--font-title); }
 .drop section + section { margin-top: 8px; }
 .link { font-size: var(--fs-xs); font-weight: 400; font-family: var(--font); line-height: var(--lh-xs); color: var(--text-3); padding: 2px 8px; border-radius: var(--r-full); }

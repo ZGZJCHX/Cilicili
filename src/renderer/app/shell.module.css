@@ -7,12 +7,12 @@
 
 /* 封面颜色，见 Ambient.tsx：只有播放窗口的背景和侧栏“正在播放”小卡 */
 .glow { position: absolute; z-index: -1; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; } .glow canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--t-slow); } .glow[data-part='window'] canvas[data-on] { opacity: calc(var(--glow) * .55); } .now[data-playing] .glow canvas[data-on] { opacity: var(--glow); }
-/* 侧栏和 UP 卡是无色玻璃：顶上受光、中间沉下去、底边一点反光；边由 --rim 画。两侧各有一道竖着的明暗，像一根鼓起来的玻璃条。底下没有内容经过，不需要模糊 */
+/* 侧栏和 UP 卡是无色玻璃：顶上受光、中间沉下去、底边一点反光；边由 --rim-dock 画，四周一样。底下没有内容经过，不需要模糊 */
 .side::before, .rail::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(160% 260px at 50% -40px, #ffffff1a, transparent), radial-gradient(160% 200px at 50% calc(100% + 60px), #ffffff12, transparent); } :global([data-theme='light']) :is(.side, .rail)::before { background: radial-gradient(160% 260px at 50% -40px, #ffffffd9, transparent), radial-gradient(160% 200px at 50% calc(100% + 60px), #ffffff80, transparent); }
 
 /* 侧栏：外圆角 24，内缩 10，选中块 52 见方、圆角 14（同心）。块和块之间留 12 的空，选中、悬停时不会贴在一起；窗口矮时先缩块，空隙最后才缩。
    --pick 上组边长、--tool 下组边长、--air 上组空隙、--tool-air 下组空隙 */
-.side { box-shadow: var(--rim), var(--drop-lg); position: absolute; z-index: 30; left: var(--inset); top: var(--inset); bottom: var(--inset); width: 72px; display: flex; flex-direction: column; align-items: center; /* (72 - 52) / 2，四边一样 */ --pad: 10px; padding: var(--pad) 0; isolation: isolate; anchor-scope: --nav; --fly: pink; -webkit-app-region: no-drag; }
+.side { box-shadow: var(--glass-shadow); position: absolute; z-index: 30; left: var(--inset); top: var(--inset); bottom: var(--inset); width: 72px; display: flex; flex-direction: column; align-items: center; /* (72 - 52) / 2，四边一样 */ --pad: 10px; padding: var(--pad) 0; isolation: isolate; anchor-scope: --nav; --fly: pink; -webkit-app-region: no-drag; }
 .side > * { --pick: 52px; --tool: 40px; --air: var(--s3); --tool-air: var(--s2); --pick-r: calc(var(--r-lg) - 10px); }
 .side button { color: var(--text-2); transition: color var(--t-fast); } .side button:hover { color: var(--text); }
 .item > svg, .foot button > svg { transition: scale var(--t-spring) var(--spring); } .item:active > svg, .foot button:active > svg { scale: .9; transition: none; }
@@ -46,10 +46,7 @@
 /* 滚动边缘：内容越靠近窗口顶越糊越淡，胶囊之间的小字化开，封面仍看得出形状。整个窗口只有这一条实时模糊的宽带。
    右上角给三个窗口按钮再压一层，亮封面滚到下面也看得清 */
 .edge { position: absolute; z-index: -1; left: var(--main); right: 0; top: 0; height: 104px; pointer-events: none; background: radial-gradient(300px 120px at 100% 0, var(--bg) 35%, transparent), var(--edge); backdrop-filter: var(--blur-edge);
-  /* 搜索框的位置挖空（两头圆、中间方）：玻璃直接折射清晰的封面，不是再糊一遍 */
-  --r: calc(var(--cap) / 2); --hole: radial-gradient(circle closest-side, #000 calc(100% - 1px), transparent);
-  mask: linear-gradient(180deg, #000 56%, transparent), linear-gradient(#000, #000) right calc(var(--sr) + var(--r)) top var(--inset) / calc(var(--sw) - var(--cap)) var(--cap) no-repeat, var(--hole) right var(--sr) top var(--inset) / var(--cap) var(--cap) no-repeat, var(--hole) right calc(var(--sr) + var(--sw) - var(--cap)) top var(--inset) / var(--cap) var(--cap) no-repeat;
-  mask-composite: subtract, add, add, add; }
+  /* 不给搜索框挖空：它和这条是连着的，挖空会像断成两截（用户 2027-01-02） */ mask: linear-gradient(180deg, #000 56%, transparent); }
 :global(html[data-idle]) .edge { backdrop-filter: none; } @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .side::before, .rail::before { display: none; } .edge { height: var(--topbar); background: var(--bg); backdrop-filter: none; mask: none; } }
 .top[data-under] { --clear-shadow: var(--rim), var(--drop-over); }
 .top button, .top label, .top input, .search, .brand { -webkit-app-region: no-drag; }
@@ -57,7 +54,7 @@
 /* logo 和标签没有底板，白封面滚到下面会看不清：垫一片四边化开的底色，页面在顶上时看不出来 */
 .lead::before { content: ''; position: absolute; z-index: -1; inset: -14px -64px -20px -40px; background: var(--bg); opacity: .84; pointer-events: none; mask: linear-gradient(90deg, transparent, #000 40px calc(100% - 64px), transparent), linear-gradient(#000 74%, transparent); mask-composite: intersect; }
 .brand { display: flex; align-items: center; min-width: 0; height: var(--cap); } .logo { flex: none; display: grid; place-items: center; height: 100%; } .htabs { margin-left: 24px; }
-.brand .htabs { --bubble: var(--sel); --bubble-rim: var(--rim-chip); --bubble-ink: var(--text); background: none; /* 留出选中块两侧细黑线的位置，不被横向滚动裁掉 */ padding: 0 2px; margin: 0 -2px; flex: 0 1 auto; } .htabs > button { height: 36px; padding: 0 clamp(11px, var(--vw) * .03 - 22px, 17px); font-size: var(--fs-card); }
+.brand .htabs { --bubble: var(--sel); --bubble-rim: var(--rim-chip); --bubble-ink: var(--text); background: none; /* 留出选中块两侧细黑线的位置，不被横向滚动裁掉 */ padding: 0 2px; margin: 0 -2px 0 24px; flex: 0 1 auto; } .htabs > button { height: 36px; padding: 0 clamp(11px, var(--vw) * .03 - 22px, 17px); font-size: var(--fs-card); }
 .search { margin-left: auto; flex: none; width: var(--sw); }
 
 .panelclip { position: absolute; z-index: 25; left: calc(var(--side) - var(--inset)); top: 0; bottom: 0; right: 0; overflow: hidden; pointer-events: none; } .panel { --gutter-l: var(--gutter); --gutter-r: var(--gutter); --shadow: var(--shadow-lg); isolation: isolate; position: absolute; left: var(--inset); top: var(--inset); bottom: var(--inset); width: min(440px, calc(var(--vw) - var(--side) - var(--inset))); overflow: hidden; border-radius: var(--r-lg); visibility: hidden; pointer-events: auto; -webkit-app-region: no-drag; } .panelscrim { position: absolute; z-index: 24; inset: 0; -webkit-app-region: no-drag; }

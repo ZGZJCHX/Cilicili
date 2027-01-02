@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Clock, Search, X } from 'lucide-react'
 import { A, api } from '@/lib/api'
 import { openLink, resolveLink } from '@/lib/link'
 import { nav, useRoute } from '@/lib/nav'
-import { cx, IconButton, toast } from '@/ui'
+import { cx, IconButton, toast, usePresence } from '@/ui'
 import { text } from './convert'
 import { addHistory, clearHistory, removeHistory, restoreHistory, setHotOff, useSearchStore } from './store'
 import s from './SearchBox.module.css'
@@ -102,25 +102,13 @@ export default function SearchBox() {
   )
   const empty = idle ? !past.length && hotOff === false && !hot.isPending && !trending.length : !link && !words.length
   const show = open && !(empty && !(idle && hotOff))
+  // 收起时画面停在最后的样子，边缩回搜索框边淡出
+  const [keep, leave] = usePresence(show, 220), last = useRef<ReactNode>(null)
+  // 点开时移到内容区中间并变宽，和原版客户端一样；不盖住左边的标签。位置在样式里算，这里只量标签占到哪
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { if (open && box.current) box.current.style.setProperty('--lead', (document.querySelector<HTMLElement>('[data-lead]')?.getBoundingClientRect().right ?? 0) / (box.current.currentCSSZoom || 1) + 'px') }, [open])
 
-  return <div className={s.box} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}>
-    <div className={cx('clear', s.field)}>
-      <Search size={16} />
-      <input ref={input} role="combobox" aria-label="搜索" aria-expanded={show} aria-controls="sb-list" aria-activedescendant={active >= 0 ? 'sb-' + active : undefined}
-        placeholder="搜索或粘贴链接" spellCheck={false}
-        value={picked ?? value}
-        onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
-        onChange={(e) => { setValue(e.target.value); setActive(-1); setOpen(true) }}
-        onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
-        onPaste={(e) => {
-          const t = e.clipboardData.getData('text').trim(), el = e.currentTarget
-          const replacesAll = !el.value || (el.selectionStart === 0 && el.selectionEnd === el.value.length)
-          if (replacesAll && direct(t)) { e.preventDefault(); submit(t) }
-        }}
-        onKeyDown={onKeyDown} />
-      {value && <IconButton small label="清空" onClick={() => { setValue(''); setTerm(''); input.current?.focus() }}><X size={14} /></IconButton>}
-    </div>
-    {show && <div className={cx('float', s.drop)} id="sb-list" role="listbox" onPointerDown={(e) => e.preventDefault()}>
+  if (show) last.current = <>
       {past.length > 0 && <section>
         <header><span>搜索历史</span><button type="button" className={s.link} onClick={clear}>清空</button></header>
         <div className={s.chips}>{past.map((w, i) => <span key={w} className={s.chip} data-active={active === i || undefined}>
@@ -138,6 +126,24 @@ export default function SearchBox() {
       {idle && hotOff && <div className={s.off}><button type="button" className={s.link} onClick={() => void setHotOff(false)}>显示热搜</button></div>}
       {link && <div className={s.direct}><button type="button" className={cx(s.row)} onClick={() => submit(typed)}><Search size={15} /><span>回车直接打开这个链接</span></button></div>}
       {words.map((w, i) => <div key={w}>{option(i, w, <><Search size={15} /><span className={cx(s.completion, 'clamp1')}><Completion word={text(w)} typed={term} /></span></>, s.row)}</div>)}
-    </div>}
+  </>
+  return <div ref={box} className={s.box} data-open={open || undefined} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}>
+    <div className={cx('clear', s.field)}>
+      <Search size={16} />
+      <input ref={input} role="combobox" aria-label="搜索" aria-expanded={show} aria-controls="sb-list" aria-activedescendant={active >= 0 ? 'sb-' + active : undefined}
+        placeholder="搜索或粘贴链接" spellCheck={false}
+        value={picked ?? value}
+        onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
+        onChange={(e) => { setValue(e.target.value); setActive(-1); setOpen(true) }}
+        onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
+        onPaste={(e) => {
+          const t = e.clipboardData.getData('text').trim(), el = e.currentTarget
+          const replacesAll = !el.value || (el.selectionStart === 0 && el.selectionEnd === el.value.length)
+          if (replacesAll && direct(t)) { e.preventDefault(); submit(t) }
+        }}
+        onKeyDown={onKeyDown} />
+      {value && <IconButton small label="清空" onClick={() => { setValue(''); setTerm(''); input.current?.focus() }}><X size={14} /></IconButton>}
+    </div>
+    {keep && <div className={cx('float', s.drop)} id="sb-list" role="listbox" data-leave={leave || undefined} inert={leave} onPointerDown={(e) => e.preventDefault()}>{last.current}</div>}
   </div>
 }
