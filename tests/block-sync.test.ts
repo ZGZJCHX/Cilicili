@@ -5,7 +5,7 @@ import { normalizeFilter, type FeedFilter } from '../src/main/features/_feed-cor
 
 /** 假账号：只有增删，和真接口一样。step 在每次请求前执行，用来插进另一台电脑的动作 */
 class Cloud { rules: SyncRule[] = [{ id: 1, type: 0, filter: '剧透' }]; n = 1; writes = 0; full = Infinity; step?: () => Promise<void>
-  async add(filter: string) { await this.step?.(); if (this.rules.length >= this.full) throw Object.assign(new Error('满了'), { code: 36003 }); this.writes++; new RegExp(filter); assert.ok(filter.length <= 200); this.rules.push({ id: ++this.n, type: 1, filter }); return this.n }
+  async add(filter: string) { await this.step?.(); if (this.rules.length >= this.full) throw Object.assign(new Error('满了'), { code: 36003 }); this.writes++; new RegExp(filter); assert.ok(Buffer.byteLength(filter) <= 200); this.rules.push({ id: ++this.n, type: 1, filter }); return this.n }
   async del(r: SyncRule) { await this.step?.(); this.writes++; this.rules = this.rules.filter((x) => x.id !== r.id) }
   async list() { await this.step?.(); return this.rules.filter(isSyncRule) } }
 class Pc { base: string[] = []; constructor(public f: FeedFilter, public cloud: Cloud) {}
@@ -26,11 +26,11 @@ test('存进去再读出来一样，特殊符号也不坏', async () => {
   assert.deepEqual(b.keys(), a.keys()); assert.deepEqual(b.f.blockUps, f.blockUps); assert.equal(c.rules[0].filter, '剧透')
   const w = c.writes; await a.sync(); await b.sync(); assert.equal(c.writes, w)
 })
-test('几百个标签只占二十来条，加一个只动两次', async () => {
+test('几百个标签只占几十条，加一个只动两次', async () => {
   const c = new Cloud(), a = new Pc(filter({ blockTags: many, blockTagsInTitle: many.slice(0, 453) }), c)
-  await a.sync(); assert.ok(c.rules.length <= 26, String(c.rules.length)); assert.deepEqual([...decode(c.rules).keys()].sort(), a.keys())
+  await a.sync(); assert.ok(c.rules.length <= 50, String(c.rules.length)); assert.deepEqual([...decode(c.rules).keys()].sort(), a.keys())
   for (let i = 0; i < 60; i++) { const w = c.writes; a.f = patchItems(a.f, new Map([['T:新' + i, ''], ['I:新' + i, '']]), []); await a.sync(); assert.ok(c.writes - w <= 2) }
-  assert.ok(c.rules.length <= 29, String(c.rules.length))
+  assert.ok(c.rules.length <= 56, String(c.rules.length))
 })
 test('两台电脑各加各减，最后一样', async () => {
   const c = new Cloud(), a = new Pc(filter({ blockTags: ['甲', '乙', '丙'] }), c), b = new Pc(filter({ blockTags: ['丁'], blockTitleWords: ['词'] }), c)

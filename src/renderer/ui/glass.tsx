@@ -43,7 +43,7 @@ type RGB = [number, number, number]
 const ramp = (a: RGB, b: RGB, lo = 0, hi = 1, /** 原来的颜色留多少：头像飞过时还认得出 */ hue = 0) => a.map((v, i) => { const k = (b[i] - v) / 255 / (hi - lo) - hue; return [.3 * k + (i === 0 ? hue : 0), .59 * k + (i === 1 ? hue : 0), .11 * k + (i === 2 ? hue : 0), 0, v / 255 - lo * (k + hue)].map((x) => +x.toFixed(4)).join(' ') }).join(' ') + ' 0 0 0 0 1'
 /** 有色玻璃的两头：背后暗就深一点，背后亮就浅一点，色相不变。元素自己的底色再盖在上面，决定透出多少。
  *  浅色主题背后多半是白的，亮端要压住，不然整颗被冲淡；深浅两边合出来都落在 #fb7299 附近 */
-const DYE: Record<'dark' | 'light', [RGB, RGB]> = { dark: [[226, 78, 121], [255, 196, 216]], light: [[212, 58, 106], [250, 126, 165]] }
+const DYE: Record<'dark' | 'light', [RGB, RGB]> = { dark: [[224, 62, 110], [255, 170, 198]], light: [[186, 42, 92], [253, 124, 164]] }
 /** 空滤镜加上拼好的位移图（结果叫 m）。size 只挪八张小图 */
 function frame(t: Tile, r: number) {
   // 滤镜区域正好等于元素，尺寸变了要在同一帧里跟着改（见 ro），否则多出来的部分会整块缺掉
@@ -61,7 +61,7 @@ function frame(t: Tile, r: number) {
 /** 一块玻璃一份滤镜：改大小只挪里面八张小图，不重新解码、不换 id，所以拖窗口、增减行时折射一直在 */
 function lens(w: number, h: number, r: number, soft: number, lift: number, dye: '' | 'dark' | 'light', old?: Lens): Lens {
   // 越大的玻璃越厚，弯得越多，到 16 / 38 封顶：再宽就会压到面板里的字。棱宽不超过圆角，否则四角会折出硬线
-  const side = Math.min(w, h), thick = soft > 8, bezel = Math.max(2, Math.min(r, Math.round(6 + side * .2), 16)), bend = Math.round(Math.min(38, 16 + side * .4)), fade = thick ? Math.min(r, bezel * 1.5) : bezel
+  const side = Math.min(w, h), thick = soft > 8, bezel = dye ? Math.max(2, Math.round(Math.min(r, side * .46))) : Math.max(2, Math.min(r, Math.round(6 + side * .2), 16)), bend = Math.round(dye ? side * .5 : Math.min(38, 16 + side * .4)), fade = thick ? Math.min(r, bezel * 1.5) : bezel
   const key = [r, bezel, fade, bend, soft, lift, dye].join()
   if (old?.key === key) { old.size(w, h); return old }
   const at = spare.findIndex((x) => x.key === key); if (at >= 0) { const x = spare.splice(at, 1)[0]; x.size(w, h); return x }
@@ -75,12 +75,13 @@ function lens(w: number, h: number, r: number, soft: number, lift: number, dye: 
   const over = (top: string, a: number, b: number, base: string, result: string) => [
     make('feColorMatrix', { in: 'm', type: 'matrix', values: `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${a} 0 ${b}`, result: 'k' }), make('feComposite', { in: top, in2: 'k', operator: 'in', result: 'e' }), make('feMerge', { result }),
   ].map((e, i) => { if (i === 2) e.append(make('feMergeNode', { in: base }), make('feMergeNode', { in: 'e' })); return e })
-  f.append(
+  // 有色玻璃照真机：整颗是一块凸透镜，背后的图案折弯放大但一点不糊，认得出来才显得透。只留一丝柔化盖住位移取样的台阶
+  if (dye) f.append(make('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G' }), make('feGaussianBlur', { stdDeviation: .45 }), make('feColorMatrix', { type: 'matrix', values: ramp(...DYE[dye], .06, .86, .3) }))
+  else f.append(
     make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft }), make('feColorMatrix', { type: 'matrix', values: full(1), result: 'mid' }),
     make('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }), make('feGaussianBlur', { stdDeviation: thick ? 2.5 : 1.2 }), make('feColorMatrix', { type: 'matrix', values: thick ? glow(lift) : full(1.3), result: 'rim' }),
     // 大玻璃从边上的清楚到中间的磨砂多垫一层半糊的，否则像框里套框
     ...(thick ? [make('feGaussianBlur', { in: 'bent', stdDeviation: 8 }), make('feColorMatrix', { type: 'matrix', values: glow((1.1 + lift) / 2), result: 'half' }), ...over('half', 2, 0, 'mid', 'soft'), ...over('rim', 2, -1, 'soft', 'out')] : over('rim', 1, 0, 'mid', 'out')),
-    ...(dye ? [make('feColorMatrix', { in: 'out', type: 'matrix', values: ramp(...DYE[dye]) })] : []),
   )
   const made: Lens = { id, f, t, key, size }
   made.size(w, h); defsNode().append(f); return made

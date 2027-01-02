@@ -38,7 +38,7 @@ let syncing: SyncState = { state: 'off' }, syncTimer: NodeJS.Timeout | null = nu
 const setSync = (s: SyncState) => { syncing = s; emit('feed:sync', s) }
 /** 本机改了屏蔽、刚启动、换账号、隔了一阵又回到窗口时调用；连着来的并成一次 */
 function syncSoon(ms = 2000) { if (syncTimer) clearTimeout(syncTimer); syncTimer = setTimeout(() => { syncTimer = null; void syncNow() }, ms) }
-let syncTries = 0
+let syncTries = 0, syncFails = 0
 async function syncNow(): Promise<SyncState> {
   if (READONLY) return syncing
   if (syncBusy) { syncAgain = true; return syncing }
@@ -57,7 +57,7 @@ async function syncNow(): Promise<SyncState> {
     }
     if (file.mid !== mid) { file.mid = mid; writeJson(syncFile(), file) }
     const list = async () => { const r = ((await apiData<{ rule: SyncRule[] | null }>({ url: DM }))?.rule ?? []).filter(isSyncRule); await same(); return r }
-    const write = async (url: string, form: Record<string, unknown>) => { await same(); const d = await apiData<{ id?: number } | null>({ url, method: 'POST', form }); await sleep(400); return d }
+    const write = async (url: string, form: Record<string, unknown>) => { await same(); const d = await apiData<{ id?: number } | null>({ url, method: 'POST', form }); await sleep(700); return d }
     const rules = await list()
     // 合并到存盘之间没有等待，用户正在改的不会被盖掉
     const m = merge(itemsOf(filter), rules, new Set(file.bases[mid]))
@@ -70,10 +70,13 @@ async function syncNow(): Promise<SyncState> {
     if (r.wrote || r.removed || m.add.size || m.del.length) log('feed: 屏蔽已和账号同步', { 写入: r.wrote, 删除: r.removed, 账号带来: m.add.size, 账号取消: m.del.length, 共: m.want.size, 账号里有: r.base.length })
     if (r.error) throw r.error
     if (r.retry && ++syncTries < 3) syncAgain = true; else if (!r.retry) syncTries = 0
+    syncFails = 0
     setSync({ state: 'ok', at: Date.now() })
   } catch (e: any) {
     log('feed: 屏蔽同步失败', String(e?.code ?? ''), String(e?.message ?? e))
     setSync({ state: 'error', at: Date.now(), message: String(e?.message ?? e) })
+    // 断网、被限流多半过会儿就好：隔 1、2、4、8 分钟各再试一次，之后等回到窗口或下次启动
+    if (!syncAgain && syncFails < 4) syncSoon(60e3 * 2 ** syncFails++)
   } finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncSoon() } }
   return syncing
 }

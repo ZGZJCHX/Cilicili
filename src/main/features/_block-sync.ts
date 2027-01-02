@@ -1,11 +1,11 @@
-/** 屏蔽标签、标题词和 UP 跟着账号走。B 站没有这样的列表，所以打包存进账号的弹幕屏蔽词（正则类，每条最多 200 字）。
+/** 屏蔽标签、标题词和 UP 跟着账号走。B 站没有这样的列表，所以打包存进账号的弹幕屏蔽词（正则类，每条最多 200 字节，汉字算 3 个；B 站的提示写的是“200字”，2027-01-02 实测 123 字节能存、327 字节被拒）。
  *  这里只有纯函数，界面也引用它来藏起这些记录；读写接口在 feed.ts。 */
 import type { FeedFilter } from './_feed-core'
 
 export interface SyncRule { id: number | string; type: number; filter: string }
 export interface SyncState { state: 'off' | 'busy' | 'ok' | 'error'; at?: number; message?: string }
 
-const HEAD = 'Cilicili屏蔽', LIMIT = 190
+const HEAD = 'Cilicili屏蔽', LIMIT = 195, utf8 = new TextEncoder(), size = (s: string) => utf8.encode(s).length
 /** 全部取消屏蔽后留下的记号：有它说明是用户清空的，没有它说明记录被弄丢了 */
 const EMPTY = HEAD + '空:'
 export const isSyncRule = (r: { filter: string }) => !!r.filter?.startsWith(HEAD)
@@ -45,7 +45,7 @@ function tokensOf(items: Items): Token[] {
     else if (k[0] === 'W') out.push({ kind: '标题词', text })
     else out.push({ kind: 'UP', text: text + '=' + enc(name.slice(0, 20)) })
   }
-  return out.filter((t) => t.text && HEAD.length + t.kind.length + 1 + t.text.length <= LIMIT)
+  return out.filter((t) => t.text && size(HEAD + t.kind + ':' + t.text) <= LIMIT)
 }
 function read(r: SyncRule): Token[] {
   const m = /^(标签|仅标签|仅标题|标题词|UP):(.*)$/s.exec(r.filter.slice(HEAD.length))
@@ -64,7 +64,7 @@ function pack(tokens: Token[]): string[] {
   for (const kind of Object.keys(KINDS)) {
     let cur = ''
     for (const t of tokens) if (t.kind === kind) {
-      if (cur && cur.length + 1 + t.text.length > LIMIT) { out.push(cur); cur = '' }
+      if (cur && size(cur + ',' + t.text) > LIMIT) { out.push(cur); cur = '' }
       cur += cur ? ',' + t.text : `${HEAD}${kind}:${t.text}`
     }
     if (cur) out.push(cur)
@@ -95,8 +95,8 @@ export function plan(want: Items, rules: SyncRule[]): { add: string[]; del: Sync
   // 新加的并进同类里最空的那条，免得加一个标签就多一条记录
   for (const kind of Object.keys(KINDS)) {
     if (![...need].some(([k, t]) => t.kind === kind && !covered.has(k))) continue
-    const r = keep.filter((x) => read(x)[0].kind === kind).sort((a, b) => a.filter.length - b.filter.length)[0]
-    if (!r || r.filter.length > LIMIT * .8) continue
+    const r = keep.filter((x) => read(x)[0].kind === kind).sort((a, b) => size(a.filter) - size(b.filter))[0]
+    if (!r || size(r.filter) > LIMIT * .8) continue
     keep.splice(keep.indexOf(r), 1); del.push(r)
     for (const t of read(r)) if (!keep.some((x) => read(x).some((y) => key(y) === key(t)))) covered.delete(key(t))
   }
