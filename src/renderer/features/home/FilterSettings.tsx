@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, X } from 'lucide-react'
 import type { BlockRequest, FeedFilter } from '../../../main/features/_feed-core'
 import { Button, ErrorState, Skeleton, toast, toastError } from '@/ui'
-import { clean, feedApi, useFeed } from './store'
+import { clean, feedApi, useFeed, useSync } from './store'
 import { AppLogin } from './AppLogin'
 import s from './home.module.css'
 
@@ -42,8 +42,18 @@ function AppSource(): ReactNode {
   </section>
 }
 
+function Sync() {
+  const x = useSync()
+  return <section>
+    <div className={s.shead}><h3>跟随账号</h3>{x.state !== 'off' && <Button small disabled={x.state === 'busy'} onClick={() => void window.bili.invoke('feed:syncNow')}>{x.state === 'error' ? '重试' : '立即同步'}</Button>}</div>
+    <p className={s.hint}>{x.state === 'off' ? '登录后，屏蔽的标签、标题词和 UP 主会跟着账号走' : x.state === 'busy' ? '正在同步' : x.state === 'error' ? `没同步成功：${x.message}。屏蔽仍在这台电脑上生效` : '屏蔽的标签、标题词和 UP 主已存进账号，换电脑登录也在'}</p>
+  </section>
+}
+
 export default function FilterSettings() {
-  const qc = useQueryClient()
+  const qc = useQueryClient(), synced = useSync((x) => x.at)
+  // 从账号带来了新的屏蔽
+  useEffect(() => void qc.invalidateQueries({ queryKey: KEY }), [synced])
   const q = useQuery({ queryKey: KEY, queryFn: () => window.bili.invoke<FeedFilter>('feed:filter'), staleTime: 0 })
   const run = (p: Promise<unknown>) => p.then(() => qc.invalidateQueries({ queryKey: KEY }), (e) => toastError(clean(e)))
   const patch = (x: Partial<FeedFilter>) => void run(window.bili.invoke('feed:setFilter', x))
@@ -55,6 +65,7 @@ export default function FilterSettings() {
   const words = (a: string[]) => a.map((x) => ({ id: x, name: x }))
   return <div className={s.set} data-wide><div>
     <AppSource />
+    <Sync />
     <section>
       <div className={s.shead}><h3>质量门槛</h3><Button small kind="ghost" onClick={() => void run(window.bili.invoke('feed:resetQuality'))}>恢复默认</Button></div>
       <p className={s.hint}>已关注的 UP 主不受这三项限制</p>

@@ -1,6 +1,7 @@
 /** 首页推荐列表。放在模块里：页面被回收再打开也还是同一批。 */
 import { create } from 'zustand'
 import type { BlockRequest, FeedCard, FeedPage, FeedStatus } from '../../../main/features/_feed-core'
+import type { SyncState } from '../../../main/features/_block-sync'
 import { toast, toastError } from '@/ui'
 
 export const feedApi = {
@@ -53,6 +54,15 @@ export async function block(q: BlockRequest, text: string) {
   } catch (e) { toastError(clean(e)) }
 }
 
+export const useSync = create<SyncState>(() => ({ state: 'off' }))
+let told = false
+const synced = (x: SyncState) => {
+  useSync.setState(x, true)
+  // 一次启动只提示一次，之后在设置里看
+  if (x.state === 'error' && !told) { told = true; toast('屏蔽没能同步到账号，已留在这台电脑上，稍后会再试', { bad: true }) }
+}
+window.bili.on('feed:sync', synced)
+void window.bili.invoke<SyncState>('feed:syncState').then(synced)
 window.bili.on('feed:hidden', (l: string[]) => set({ hidden: new Set(l) }))
 const restart = () => { set({ items: [], past: [], error: null }); void loadMore() }
 window.bili.on('feed:status', (status: FeedStatus) => { set({ status }); restart() })

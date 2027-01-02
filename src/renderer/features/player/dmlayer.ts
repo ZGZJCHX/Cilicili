@@ -1,6 +1,7 @@
 /** 把弹幕引擎接到播放器上：按进度取分段、应用屏蔽规则、发送。 */
 import { create } from 'zustand'
 import { A, api } from '@/lib/api'
+import { fetchDmRules } from '@/lib/dm-rules'
 import { getMe } from '@/lib/me'
 import { queryClient } from '@/lib/query'
 import { usePlayer } from '@/lib/player-bus'
@@ -25,7 +26,7 @@ function apply(r: DmRule[]) {
 }
 /** 设置页在另一个窗口里改屏蔽词，所以换视频和切回窗口时要重新核对；读不到就沿用手上的 */
 async function loadRules(fresh = 5 * 60e3) {
-  try { if ((await getMe()).isLogin) apply(await queryClient.fetchQuery({ queryKey: FILTER, staleTime: fresh, queryFn: () => api.get<{ rule: DmRule[] | null }>(A + '/x/dm/filter/user').then((d) => d?.rule ?? []) })) } catch { /* 下次再读 */ }
+  try { if ((await getMe()).isLogin) apply(await queryClient.fetchQuery({ queryKey: FILTER, staleTime: fresh, queryFn: fetchDmRules })) } catch { /* 下次再读 */ }
 }
 function refeed() { if (!engine || !cid) return; engine.clear(); ui({ dmBlocked: 0 }); feed(all); engine.add(mine) }
 function feed(l: DmElem[]) {

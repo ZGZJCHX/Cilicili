@@ -35,7 +35,8 @@ export function decodeSegment(b: Uint8Array): DmElem[] {
   return out
 }
 
-export interface DmRule { id: number; type: number; filter: string }
+import type { DmRule } from '@/lib/dm-rules'
+export type { DmRule }
 /** 用户在 B 站设置的屏蔽规则：0 关键词 1 正则 2 发送者 */
 export function matcher(rules: DmRule[]): (e: { content: string; midHash: string }) => boolean {
   rules = rules.filter((r) => r.filter?.trim())

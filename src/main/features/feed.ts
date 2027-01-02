@@ -6,8 +6,9 @@ import type { QrPoll } from '@shared/ipc'
 import type { Feature } from '../feature'
 import { BRIDGE, READONLY, dataDir, emit, log, readJson, writeJson } from '../context'
 import { isIdle } from '../idle'
-import { request } from '../api'
+import { apiData, cookie, request } from '../api'
 import { DEFAULT_FILTER, addBlock, appFeedParams, fromApp, fromWeb, makeFilter, normalizeFilter, removeBlock, signed, type BlockRequest, type FeedCard, type FeedFilter, type FeedPage, type FeedStatus, type VideoTags } from './_feed-core'
+import { decode, isSyncRule, itemsOf, merge, patchItems, push, type SyncRule, type SyncState } from './_block-sync'
 
 const SERVE_MIN = 6 // 攒够这么多就先给界面
 const PREFILL = 100 // 再多会触发详情接口限流；没看完的会留到下次启动
@@ -26,6 +27,55 @@ function saveFilter(f: FeedFilter) {
   writeJson(filterFile(), f)
   buffer = buffer.filter((c) => !rules.blocked(c) && rules.good(c))
   emit('feed:hidden', hidden())
+}
+
+// ---------- 屏蔽跟着账号走：存进账号的弹幕屏蔽词，规则见 _block-sync.ts ----------
+const DM = 'https://api.bilibili.com/x/dm/filter/user'
+/** bases：每个账号上次同步完，账号里有哪些 */
+interface SyncFile { mid?: string; bases: Record<string, string[]> }
+const syncFile = () => path.join(dataDir(), 'feed-sync.json')
+let syncing: SyncState = { state: 'off' }, syncTimer: NodeJS.Timeout | null = null, syncBusy = false, syncAgain = false
+const setSync = (s: SyncState) => { syncing = s; emit('feed:sync', s) }
+/** 本机改了屏蔽、刚启动、换账号、隔了一阵又回到窗口时调用；连着来的并成一次 */
+function syncSoon(ms = 2000) { if (syncTimer) clearTimeout(syncTimer); syncTimer = setTimeout(() => { syncTimer = null; void syncNow() }, ms) }
+let syncTries = 0
+async function syncNow(): Promise<SyncState> {
+  if (READONLY) return syncing
+  if (syncBusy) { syncAgain = true; return syncing }
+  syncBusy = true
+  try {
+    const mid = await cookie('DedeUserID')
+    if (!mid) { setSync({ state: 'off' }); return syncing }
+    setSync({ ...syncing, state: 'busy' })
+    const same = async () => { if (mid !== await cookie('DedeUserID')) { syncAgain = true; throw new Error('换了账号') } }
+    const file: SyncFile = { bases: {}, ...readJson<SyncFile>(syncFile()) }
+    if (file.mid && file.mid !== mid) { // 换了账号：各用各的屏蔽，质量门槛共用。先换再联网，断网时新加的也不会记到上一个人头上
+      const spare = (m: string) => path.join(dataDir(), `feed-filter.${m}.json`), mine = readJson(spare(mid))
+      writeJson(spare(file.mid), filter)
+      saveFilter(patchItems(patchItems(filter, new Map(), itemsOf(filter).keys()), mine ? itemsOf(normalizeFilter(mine)) : new Map(), []))
+      if (!mine) delete file.bases[mid]
+    }
+    if (file.mid !== mid) { file.mid = mid; writeJson(syncFile(), file) }
+    const list = async () => { const r = ((await apiData<{ rule: SyncRule[] | null }>({ url: DM }))?.rule ?? []).filter(isSyncRule); await same(); return r }
+    const write = async (url: string, form: Record<string, unknown>) => { await same(); const d = await apiData<{ id?: number } | null>({ url, method: 'POST', form }); await sleep(400); return d }
+    const rules = await list()
+    // 合并到存盘之间没有等待，用户正在改的不会被盖掉
+    const m = merge(itemsOf(filter), rules, new Set(file.bases[mid]))
+    if (m.add.size || m.del.length) saveFilter(patchItems(filter, m.add, m.del))
+    // 先记下账号带来的，后面断了也知道哪些是两边都有的
+    const save = (keys: string[]) => { file.bases[mid] = keys; writeJson(syncFile(), file) }
+    save([...decode(rules).keys()])
+    const r = await push(m.want, rules, { list, add: async (filter) => (await write(DM + '/add', { type: 1, filter }))?.id, del: async (x) => { await write(DM + '/del', { ids: x.id }) } })
+    save(r.base)
+    if (r.wrote || r.removed || m.add.size || m.del.length) log('feed: 屏蔽已和账号同步', { 写入: r.wrote, 删除: r.removed, 账号带来: m.add.size, 账号取消: m.del.length, 共: m.want.size, 账号里有: r.base.length })
+    if (r.error) throw r.error
+    if (r.retry && ++syncTries < 3) syncAgain = true; else if (!r.retry) syncTries = 0
+    setSync({ state: 'ok', at: Date.now() })
+  } catch (e: any) {
+    log('feed: 屏蔽同步失败', String(e?.code ?? ''), String(e?.message ?? e))
+    setSync({ state: 'error', at: Date.now(), message: String(e?.message ?? e) })
+  } finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncSoon() } }
+  return syncing
 }
 
 // ---------- App 授权：只留在主进程，加密后放在界面读不到的位置 ----------
@@ -194,14 +244,18 @@ export default {
     const own = readJson(filterFile())
     filter = normalizeFilter(own ?? readJson(legacy('app-feed-filter.json')))
     rules = makeFilter(filter)
-    if (!own) writeJson(filterFile(), filter)
+    // 配置读不出来时本机几乎是空的，别当成用户取消了全部屏蔽：忘掉上次同步的结果，只合并不删
+    if (!own) { writeJson(filterFile(), filter); const old = readJson<SyncFile>(syncFile()); if (old) writeJson(syncFile(), { ...old, bases: {} }) }
     loadCache()
     ready = loadAuth().catch((e) => log('feed auth', e))
 
     handle('next', next)
     handle('status', async () => { await ready; return status() })
     /** 换账号后丢掉上一个人的推荐 */
-    handle('reset', () => lock(async () => { buffer = []; warm = null; saveCache() }))
+    handle('reset', () => { syncSoon(500); return lock(async () => { buffer = []; warm = null; saveCache() }) })
+    handle('syncState', () => syncing)
+    handle('syncNow', syncNow)
+    syncSoon(8000)
     handle('tags', async (bvid: string): Promise<VideoTags> => {
       const d = await detail(bvid), c = delivered.get(bvid), zones = new Set(d?.zones)
       const names = [...new Set([...(c?.tags ?? []).filter((t) => !zones.has(t)), ...(d?.tags ?? []).filter((t) => !zones.has(t))])]
@@ -210,8 +264,8 @@ export default {
     handle('filter', () => filter)
     handle('setFilter', (patch: Partial<FeedFilter>) => { saveFilter(normalizeFilter({ ...filter, ...patch })); return filter })
     handle('resetQuality', () => { const { minView, qualityMinView, qualityMinViewAfter24h, qualityMinLikeRatio } = DEFAULT_FILTER; saveFilter({ ...filter, minView, qualityMinView, qualityMinViewAfter24h, qualityMinLikeRatio }); return filter })
-    handle('block', (q: BlockRequest) => { const r = addBlock(filter, q); saveFilter(r.filter); return r.added })
-    handle('unblock', (q: BlockRequest) => { saveFilter(removeBlock(filter, q)); return filter })
+    handle('block', (q: BlockRequest) => { const r = addBlock(filter, q); saveFilter(r.filter); syncSoon(); return r.added })
+    handle('unblock', (q: BlockRequest) => { saveFilter(removeBlock(filter, q)); syncSoon(); return filter })
 
     handle('qrStart', async () => {
       const r = await appCall(PASSPORT + 'auth_code', signed({ local_id: 0, ts: 0 }))
@@ -231,7 +285,10 @@ export default {
       return state ? { state } : { state: 'error', message: r?.message ?? '网络错误' }
     })
     handle('appOff', async () => { await saveAuth({}); buffer = []; warm = null; emit('feed:status', status()); return status() })
-    app.on('browser-window-focus', () => { if (delivered.size) setTimeout(() => void prefill(), 1000) }) // 从让路中回来，补足缓冲
+    app.on('browser-window-focus', () => {
+      if (delivered.size) setTimeout(() => void prefill(), 1000)
+      if (syncing.at && Date.now() - syncing.at > 10 * 60e3) syncSoon()
+    }) // 从让路中回来，补足缓冲
     app.on('before-quit', () => { if (cacheTimer) { clearTimeout(cacheTimer); try { fs.mkdirSync(dataDir(), { recursive: true }); writeJson(cacheFile(), { at: Date.now(), items: buffer }) } catch {} } })
   },
 } satisfies Feature

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { A, api } from '@/lib/api'
+import { fetchDmRules, type DmRule as Rule } from '@/lib/dm-rules'
 import { every } from '@/lib/idle'
 import { useMe } from '@/lib/me'
 import { setSettings, useSettings } from '@/lib/settings'
@@ -46,14 +47,13 @@ function Preview({ o }: { o: Settings['danmaku'] }) {
   </figure>
 }
 
-interface Rule { id: number; type: number; filter: string }
 const KINDS = [{ value: 0, label: '关键词' }, { value: 1, label: '正则' }, { value: 2, label: '用户' }]
 const KEY = ['dm-filter']
 
 function BlockList() {
   const me = useMe(), qc = useQueryClient()
   const [kind, setKind] = useState(0), [text, setText] = useState('')
-  const q = useQuery({ queryKey: KEY, enabled: !!me?.isLogin, queryFn: () => api.get<{ rule: Rule[] | null }>(A + '/x/dm/filter/user').then((d) => d?.rule ?? []) })
+  const q = useQuery({ queryKey: KEY, enabled: !!me?.isLogin, queryFn: fetchDmRules })
   const patch = (f: (l: Rule[]) => Rule[]) => qc.setQueryData<Rule[]>(KEY, (l) => f(l ?? []))
   const add = useMutation({
     mutationFn: (r: Rule) => api.post<{ id: number }>(A + '/x/dm/filter/user/add', { type: r.type, filter: r.filter }),
