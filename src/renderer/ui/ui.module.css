@@ -1,21 +1,21 @@
 .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--h-md); padding: 0 16px; border-radius: var(--r-full); font-weight: 500; font-family: var(--font-title); white-space: nowrap; background: var(--fill); box-shadow: var(--fill-rim); flex: none; }
 .btn:hover { background: var(--fill-hover); } .btn:disabled { opacity: .45; pointer-events: none; }
 /* 主按钮：一颗透亮的粉玻璃。悬停整体提亮，不换底，弧面一直在 */
-.primary { text-shadow: var(--on-tint-shade); background: var(--tint-fill); box-shadow: var(--tint-fill-rim); color: var(--on-accent); } .primary:hover { background: linear-gradient(#ffffff1f, #ffffff1f), var(--tint-fill); }
-/* 按下像压玻璃：略扁、从触点亮起（ui/glass.tsx），松手弹回 */
-.btn, .icon, .fabs button, .quick button { transition: color var(--t-fast), background-color var(--t-fast), scale var(--t-spring) var(--spring); } .btn:active { scale: .97 .93; transition: none; } .icon:active, .fabs button:active, .quick button:active { scale: .95; transition: none; }
+.primary { isolation: isolate; text-shadow: var(--on-tint-shade); background: var(--tint-fill); box-shadow: var(--tint-fill-rim); color: var(--on-accent); } .primary:hover { background: linear-gradient(#ffc4d72e, #ffc4d72e), var(--tint-fill); }
+/* 按下时玻璃鼓起来、从触点亮起（data-down 由 ui/glass.tsx 加，至少留 130ms），松手弹回。没有材质的图标按钮照旧微缩 */
+.btn, .icon, .fabs button, .quick button { transition: color var(--t-fast), background-color var(--t-fast), scale var(--t-spring) var(--spring); } .btn[data-down]:not(.ghost) { scale: 1.07; } .btn.primary[data-down] { scale: 1.09; } .ghost:active, .icon:active, .quick button:active { scale: .95; transition: none; }
 .ghost { background: transparent; box-shadow: none; color: var(--text-2); } .ghost:hover { background: var(--hover); color: var(--text); }
 .danger { background: var(--tint-bad); color: var(--bad-text); } .danger:hover { background: var(--bad-fill); color: var(--bad-on); }
 .sm { height: var(--h-sm); padding: 0 12px; font-size: var(--fs-sm); }
 .icon { display: inline-grid; place-items: center; width: var(--h-md); height: var(--h-md); border-radius: var(--r-full); color: var(--text-2); transition: background var(--t-fast), color var(--t-fast); flex: none; position: relative; }
 .icon:hover { background: var(--hover); color: var(--text); } .icon:disabled { opacity: .35; pointer-events: none; } .icon[data-on] { background: var(--sel); box-shadow: var(--sel-rim); color: var(--text); }
 .icon.sm { width: var(--h-sm); height: var(--h-sm); padding: 0; }
-/* 标签和分段：一条槽，选中块是一片会滑动的玻璃。位置由 CSS 锚点给，用苹果的 .snappy 弹簧 */
+/* 标签和分段：一条槽，选中块是一片会滑动的玻璃。位置由 CSS 锚点给，切换时换成飞行的透镜（ui/glass.tsx） */
 .track { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-width: 0; height: var(--h-lg); padding: 4px; border-radius: var(--r-full); background: var(--track); flex: none; overflow-x: auto; scrollbar-width: none; anchor-scope: --sel; } .track::-webkit-scrollbar { display: none; }
 .track > button { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: var(--r-full); color: var(--text-2); font-weight: 500; font-family: var(--font-title); white-space: nowrap; transition: color var(--t-fast); } .track > button:hover { color: var(--text); } .track > button:focus-visible { outline-offset: -2px; }
 .track > button[aria-selected='true'] { anchor-name: --sel; color: var(--text); }
 .bubble { position: absolute; z-index: 0; position-anchor: --sel; left: anchor(left); right: anchor(right); top: anchor(top); bottom: anchor(bottom); border-radius: var(--r-full); background: var(--bubble, var(--thumb)); box-shadow: var(--bubble-rim, var(--thumb-rim)); pointer-events: none; }
-.track[data-dir] .bubble { transition: left var(--t-glide) var(--glide), right var(--t-glide) var(--glide); }
+.track[data-fly] .bubble { opacity: 0; } .track[data-fly] > button[aria-selected='true'] { color: var(--text-2) !important; text-shadow: none; transition: none; }
 .tab { height: 32px; padding: 0 16px; font-size: var(--fs-card); } .tab small { margin-left: 6px; font-size: var(--fs-xs); font-weight: 400; font-family: var(--font); }
 /* 选中块默认是无色玻璃，顶栏用 --bubble 换成 --sel */ .tabs .tab[aria-selected='true'] { color: var(--bubble-ink, var(--text)); }
 .seg > button { height: 28px; padding: 0 12px; font-size: var(--fs-sm); } .seg { height: var(--h-md); }
@@ -70,7 +70,9 @@
 .row { display: block; container-type: normal; } .row .cover { height: auto; aspect-ratio: 16/9; } .row::before { display: none; } .row > .lift { display: grid; grid-template-columns: var(--w, 168px) minmax(0, 1fr); gap: 12px; align-items: start; } .row .thumb { border-radius: var(--r-md); } .row .meta { padding: 20px 8px 8px; } .row .cbody { padding-top: 0; } .row .title { font-size: var(--fs-md); }
 .end { padding: 32px; text-align: center; color: var(--text-3); font-size: var(--fs-sm); grid-column: 1/-1; }
 .tip { position: fixed; z-index: 950; left: 0; top: 0; visibility: hidden; box-shadow: var(--clear-shadow); padding: 6px 12px; border-radius: var(--r-full); color: var(--text); font-size: var(--fs-xs); line-height: var(--lh-xs); pointer-events: none; white-space: nowrap; }
-.fabs { position: absolute; right: var(--inset); bottom: var(--inset); z-index: 20; display: flex; flex-direction: column; padding: 4px; } .fabs button { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--text); } .fabs button:hover { background: var(--hover); }
+.corner { position: absolute; right: var(--inset); bottom: var(--inset); z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: var(--s2); pointer-events: none; } .corner > * { pointer-events: auto; } /* 有主按钮时右边对齐最后一列，压在封面上才看得出是玻璃 */ .corner[data-cta] { right: calc(var(--gutter-r) + 10px); bottom: var(--s5); }
+.cta { position: relative; display: inline-flex; align-items: center; gap: var(--s2); height: var(--cap); padding: 0 20px 0 16px; border-radius: var(--r-full); font: 500 var(--fs-lead) var(--font-title); white-space: nowrap; }
+.fabs { position: relative; display: flex; flex-direction: column; padding: 4px; transition: scale var(--t-spring) var(--spring); } .fabs:has(> [data-down]) { scale: 1.08; } .fabs button { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--text); } .fabs button:hover { background: var(--hover); }
 .preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; animation: fade var(--t-mid); } .pbar i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
 .playing { background: #000c; color: #ff8fb0; }
 

@@ -11,6 +11,7 @@ import { useUnread } from '@/lib/unread'
 import { useMe } from '@/lib/me'
 import type { RouteName } from '@/lib/types'
 import { Avatar, Dot, Img, Tip, cx } from '@/ui'
+import { useFly } from '@/ui/glass'
 import { CoverGlow } from './Ambient'
 import { BangumiIcon, CreateIcon, FanIcon, GearIcon, HomeIcon, LiveIcon, MailIcon, MineIcon, MoonIcon, SunIcon, UploadIcon } from './icons'
 import s from './shell.module.css'
@@ -32,8 +33,10 @@ export function Sidebar() {
   const item = ({ n, label, icon, on, dot }: { n: RouteName; label: string; icon: ReactNode; on: boolean; dot?: boolean }) => <button key={n} className={s.item} aria-current={on ? 'page' : undefined} onClick={() => (nav.go as any)(n, {})}>{icon}{label}{dot && !on && <span className={s.badge} style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)' }} />}</button>
   const mine = route.name === 'space' && !!me && Number(route.params.mid) === Number(me.mid)
   const foot = ({ id, label, icon, on, panel, onClick, badge = 0 }: { /** 文字会变的按钮要给，换字时才不会被重建 */ id?: string; label: string; icon: ReactNode; on?: boolean; panel?: boolean; onClick(): void; badge?: number }) => <Tip key={id ?? label} side="right" text={label}><button aria-label={label} aria-current={on ? 'page' : undefined} aria-expanded={panel} onClick={onClick}>{icon}<span className={s.badge}><Dot n={badge} /></span></button></Tip>
-  return <nav className={cx('glass', s.side)}>
-    {['home', 'live', 'bangumi', 'following', 'library', 'creator', 'settings'].includes(route.name) || mine ? <i className={s.sel} data-glide="1" aria-hidden /> : null}
+  const bar = useRef<HTMLElement>(null)
+  useFly(bar, mine ? 'mine' : route.name)
+  return <nav ref={bar} className={cx('glass', s.side)}>
+    {['home', 'live', 'bangumi', 'following', 'library', 'creator', 'settings'].includes(route.name) || mine ? <i className={s.sel} data-pick="" aria-hidden /> : null}
     {item({ n: 'home', label: '首页', icon: <HomeIcon on={route.name === 'home'} />, on: route.name === 'home' })}
     {item({ n: 'following', label: '动态', icon: <FanIcon on={route.name === 'following'} />, on: route.name === 'following', dot: hasNew })}
     {item({ n: 'bangumi', label: '追番', icon: <BangumiIcon on={route.name === 'bangumi'} />, on: route.name === 'bangumi' })}

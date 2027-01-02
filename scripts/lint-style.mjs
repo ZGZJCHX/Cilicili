@@ -18,7 +18,7 @@ const RULES = [
   [/^(transition|animation)(-duration|-timing-function)?$/, (v) => {
     if (/infinite|linear|pulse|flash/.test(v)) return 0
     if (/(?<![\w.-])(\d*\.)?\d+m?s\b/.test(v.replace(/\b0m?s\b/g, ''))) return '时长用 --t-out 90 / --t-fast 120 / --t-mid 220 / --t-spring 260 / --t-slow 500'
-    return /cubic-bezier|ease-in|ease-out/.test(v) ? '曲线用 --ease / --spring / --glide' : 0 }],
+    return /cubic-bezier|ease-in|ease-out/.test(v) ? '曲线用 --ease / --spring' : 0 }],
 ]
 const TSX = [[/borderRadius: *(\d+)/g, (n) => n > 4 && '内联圆角用变量'], [/(?:margin\w*|padding\w*|gap): *(\d+)/g, (n) => !SPACE.includes(+n) && `内联间距 ${n} 不在档位里`], [/fontSize: *(\d+)/g, () => '内联字号用变量'], [/lineHeight: *([\d.]+)/g, (n) => n > 1 && '内联行高用变量']]
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])

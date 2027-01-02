@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock, Copy, RefreshCw, UserRound, EllipsisVertical, LoaderCircle, Search, X } from 'lucide-react'
 import s from './ui.module.css'
-import './glass'
+import { useFly } from './glass'
 import { count, duration, ago, img } from '@/lib/format'
 import { ApiError, A, api } from '@/lib/api'
 import type { VideoItem } from '@/lib/types'
@@ -25,7 +25,7 @@ const rectOf = (e: HTMLElement) => { const r = e.getBoundingClientRect(), z = cs
 // ---------- 按钮 ----------
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'default' | 'primary' | 'ghost' | 'danger'; small?: boolean; busy?: boolean; icon?: ReactNode }
 export function Button({ kind = 'default', small, busy, icon, children, className, disabled, ...p }: BtnProps) {
-  return <button type="button" data-press="" {...p} disabled={disabled || busy} className={cx(s.btn, kind !== 'default' && s[kind], small && s.sm, className)}>{busy ? <Spinner size={16} /> : icon}{children}</button>
+  return <button type="button" data-press="" data-tint={kind === 'primary' || undefined} {...p} disabled={disabled || busy} className={cx(s.btn, kind !== 'default' && s[kind], small && s.sm, className)}>{busy ? <Spinner size={16} /> : icon}{children}</button>
 }
 /** label 必填：既是悬停提示也是读屏名称 */
 export function IconButton({ label, on, small, children, className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; on?: boolean; small?: boolean }) {
@@ -54,19 +54,18 @@ export function Tip({ text, side, children }: { text: string; /** 竖排的按�
 
 // ---------- 选择 ----------
 export interface Option<T extends string | number> { value: T; label: ReactNode; count?: number | string }
-/** 选中块往哪边滑：决定左右两边谁先到 */
-function useDir(value: unknown, options: Option<any>[]) {
-  const at = options.findIndex((o) => o.value === value), box = useRef<HTMLDivElement>(null), last = useRef({ at, dir: 0 })
-  if (last.current.at !== at) last.current = { at, dir: at < 0 || last.current.at < 0 ? 0 : Math.sign(at - last.current.at) }
+function useTrack(value: unknown, options: Option<any>[]) {
+  const at = options.findIndex((o) => o.value === value), box = useRef<HTMLDivElement>(null)
+  useFly(box, at)
   // 标签太多放不下时，把选中的滚进来
   useLayoutEffect(() => { const e = box.current, b = e?.querySelector<HTMLElement>('[aria-selected=true]'); if (!e || !b || e.scrollWidth <= e.clientWidth) return; const l = b.offsetLeft - 48, r = b.offsetLeft + b.offsetWidth + 48; if (l < e.scrollLeft) e.scrollLeft = l; else if (r > e.scrollLeft + e.clientWidth) e.scrollLeft = r - e.clientWidth }, [at])
-  return { ref: box, 'data-dir': last.current.dir || undefined }
+  return { ref: box }
 }
 export function Tabs<T extends string | number>({ value, options, onChange, className }: { value: T; options: Option<T>[]; onChange(v: T): void; className?: string }) {
-  return <div role="tablist" {...useDir(value, options)} className={cx(s.track, s.tabs, className)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} className={s.tab} onClick={() => onChange(o.value)}>{o.label}{o.count !== undefined && <small className="num">{typeof o.count === 'number' ? count(o.count) : o.count}</small>}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} data-glide="1" aria-hidden />}</div>
+  return <div role="tablist" {...useTrack(value, options)} className={cx(s.track, s.tabs, className)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} className={s.tab} onClick={() => onChange(o.value)}>{o.label}{o.count !== undefined && <small className="num">{typeof o.count === 'number' ? count(o.count) : o.count}</small>}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} data-pick="" aria-hidden />}</div>
 }
 export function Segmented<T extends string | number>({ value, options, onChange }: { value: T; options: Option<T>[]; onChange(v: T): void }) {
-  return <div role="tablist" {...useDir(value, options)} className={cx(s.track, s.seg)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} data-glide="1" aria-hidden />}</div>
+  return <div role="tablist" {...useTrack(value, options)} className={cx(s.track, s.seg)}>{options.map((o) => <button key={o.value} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}{options.some((o) => o.value === value) && <i className={s.bubble} data-pick="" aria-hidden />}</div>
 }
 export function Select<T extends string | number>({ value, options, onChange, label, small }: { value: T; options: Option<T>[]; onChange(v: T): void; label?: string; /** 28 高，只在没有分段、输入框的小地方用 */ small?: boolean }) {
   return <Button small={small} aria-label={label} onClick={(e) => openMenu(e.currentTarget, options.map((o) => ({ label: o.label, on: o.value === value, onClick: () => onChange(o.value) })))}>{label && <span style={{ color: 'var(--text-3)' }}>{label}</span>}{options.find((o) => o.value === value)?.label}<ChevronDown size={14} /></Button>
@@ -184,7 +183,7 @@ export const useScroller = () => useContext(ScrollCtx)
 /** 超过两屏先跳到一屏处再滚，免得沿途加载大量封面 */
 const toTop = (e: HTMLElement) => { if (e.scrollTop > e.clientHeight * 2) e.scrollTop = e.clientHeight; e.scrollTo({ top: 0, behavior: 'smooth' }) }
 /** 每个页面的最外层。自己滚动；隐藏再显示时恢复滚动位置；点侧栏当前项时回到顶部。width = 内容最大宽度 */
-export function Page({ children, width, pad = true, ref, onRefresh, refreshLabel = '刷新', fabs }: { refreshLabel?: string } & { children: ReactNode; /** 默认 1700，和首页第一列对齐 */ width?: number; pad?: boolean; ref?: Ref<HTMLDivElement>; /** 给了就在右下角显示刷新按钮 */ onRefresh?(): void; /** 右下角追加的浮动按钮 */ fabs?: ReactNode }) {
+export function Page({ children, width, pad = true, ref, onRefresh, refreshLabel = '刷新', fabs, cta }: { refreshLabel?: string } & { children: ReactNode; /** 默认 1700，和首页第一列对齐 */ width?: number; pad?: boolean; ref?: Ref<HTMLDivElement>; /** 给了就在右下角显示刷新按钮 */ onRefresh?(): void; /** 右下角追加的浮动按钮 */ fabs?: ReactNode; /** 右下角带字的主按钮，粉玻璃，压在内容上。一页最多一个 */ cta?: { label: string; icon: ReactNode; tip?: string; onClick(): void } }) {
   const [far, setFar] = useState(false)
   const el = useRef<HTMLDivElement>(null), top = useRef(0)
   useLayoutEffect(() => {
@@ -194,7 +193,7 @@ export function Page({ children, width, pad = true, ref, onRefresh, refreshLabel
     e.addEventListener('scroll', f, { passive: true }); addEventListener('nav:again', again)
     return () => { e.removeEventListener('scroll', f); removeEventListener('nav:again', again) }
   }, [])
-  return <ScrollCtx value={el}><div ref={(n) => { el.current = n; if (typeof ref === 'function') ref(n); else if (ref) ref.current = n }} className={s.page} data-pad={pad ? undefined : '0'}><div className={s.inner} style={{ maxWidth: pad ? (width ?? 1700) : width }}>{children}</div></div>{(fabs || onRefresh || far) && <div className={cx('clear', s.fabs)}>{fabs}{onRefresh && <Tip text={refreshLabel}><button type="button" data-press="" aria-label={refreshLabel} onClick={onRefresh}><RefreshCw size={20} /></button></Tip>}{far && <Tip text="回到顶部"><button type="button" data-press="" aria-label="回到顶部" onClick={() => el.current && toTop(el.current)}><ArrowUp size={20} /></button></Tip>}</div>}</ScrollCtx>
+  return <ScrollCtx value={el}><div ref={(n) => { el.current = n; if (typeof ref === 'function') ref(n); else if (ref) ref.current = n }} className={s.page} data-pad={pad ? undefined : '0'}><div className={s.inner} style={{ maxWidth: pad ? (width ?? 1700) : width }}>{children}</div></div><div className={s.corner} data-cta={!!cta || undefined}>{(fabs || onRefresh || far) && <div className={cx('clear', s.fabs)}>{fabs}{onRefresh && <Tip text={refreshLabel}><button type="button" data-press="" aria-label={refreshLabel} onClick={onRefresh}><RefreshCw size={20} /></button></Tip>}{far && <Tip text="回到顶部"><button type="button" data-press="" aria-label="回到顶部" onClick={() => el.current && toTop(el.current)}><ArrowUp size={20} /></button></Tip>}</div>}{cta && <Tip text={cta.tip ?? cta.label}><button type="button" className={cx('dye', s.cta)} onClick={cta.onClick}>{cta.icon}{cta.label}</button></Tip>}</div></ScrollCtx>
 }
 export const PageHead = ({ title, children }: { title?: ReactNode; children?: ReactNode }) => <div className={s.head}>{title && <h1>{title}</h1>}{children}</div>
 export const Grow = () => <div className={s.grow} />

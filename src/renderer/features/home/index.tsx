@@ -82,10 +82,8 @@ export default function Home() {
   }, [])
 
   return <>
-    <Page ref={page} fabs={<>
-      {past.length > 0 && <Tip text="回到上一批"><button type="button" aria-label="回到上一批" onClick={back}><Undo2 size={20} /></button></Tip>}
-      <Tip text="换一批 R"><button type="button" aria-label="换一批" onClick={renew}><RefreshCw size={20} /></button></Tip>
-    </>}>
+    <Page ref={page} cta={{ label: '换一批', tip: '换一批 R', icon: <RefreshCw size={20} />, onClick: renew }}
+      fabs={past.length > 0 && <Tip text="回到上一批"><button type="button" data-press="" aria-label="回到上一批" onClick={back}><Undo2 size={20} /></button></Tip>}>
       <div className={s.top}>
         <ContinueStrip cols={cols} aside={status && status.auth !== 'ok' && <Button small kind="ghost" className={s.aside} icon={<Smartphone size={16} />} onClick={() => setLogin(true)}>扫码启用手机端推荐</Button>} />
       </div>

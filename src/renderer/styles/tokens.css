@@ -15,8 +15,6 @@
   /* 控件高度三档：小 28、标准 36、主标签 40；外壳的搜索框 48 */ --h-sm: 28px; --h-md: 36px; --h-lg: 40px;
   --ease: cubic-bezier(.2, .8, .2, 1); --spring: linear(0, .16 8%, .5 20%, .8 32%, .96 44%, 1.02 56%, 1.018 68%, 1.004 84%, 1); 
   /* 时长：离场 90、变色 120、移动和淡入 220、弹簧（按下回弹、菜单、弹窗、开关）260、环境色 500 */ --t-out: 90ms; --t-fast: 120ms; --t-mid: 220ms; --t-spring: 260ms; --t-slow: 500ms;
-  /* 滑动的选中块：苹果 SwiftUI 的 .snappy 弹簧（bounce .15），按公式算出来的，不是手调。540ms 是完全停稳的时间（duration 约 .39），约 .2s 走完九成。700 用户嫌迟缓，380 又快得看不出曲线 */
-  --glide: linear(0, .041, .138, .26, .388, .509, .618, .71, .786, .847, .895, .93, .956, .975, .988, .996, 1.002, 1.005, 1.006, 1.006, 1.006, 1.005, 1.005, 1.004, 1.003, 1.002, 1.002, 1.001, 1); --t-glide: 540ms;
   /* 悬浮层：离窗口边 --inset；搜索框高 48，中线 38。--topbar 是给内容让出的高度，内容本身铺到窗口顶。
      侧栏连同两侧缝隙占 --side，UP 卡再占 --rail */
   --inset: 14px; --cap: 48px; --topbar: 75px; --side: 100px; --rail: 274px; --gutter: 40px; --content: 1700px;
@@ -38,9 +36,9 @@
      rest 让路时、减少透明度时，以及视频上的面板。
      模糊之前先压窄明暗（contrast）再调亮度：压在白封面上不刺眼，压在黑底上也看得见玻璃 */
   --mat-dock: linear-gradient(180deg, #ffffff12, #ffffff08), #1d1f22; --mat-clear: linear-gradient(180deg, #ffffff14, #ffffff05), #1517194d; --mat-float: linear-gradient(180deg, #ffffff0a, #ffffff03), #181a1d4d; --mat-rest: #2b2d31;
-  --tone-clear: saturate(1.9) contrast(.6) brightness(.52); --tone-float: saturate(2.3) contrast(.7) brightness(.38); --lift: 1.6; --blur-edge: blur(7px) saturate(1.3); --edge: linear-gradient(180deg, #11121499, #11121470 50%, #11121400); --mat-inspector: linear-gradient(180deg, #ffffff14, #ffffff0a); --glow: .66;
+  --tone-clear: saturate(1.7) contrast(.72) brightness(.48); --tone-float: saturate(2.3) contrast(.7) brightness(.38); --lift: 1.6; --blur-edge: blur(7px) saturate(1.3); --edge: linear-gradient(180deg, #11121499, #11121470 50%, #11121400); --mat-inspector: linear-gradient(180deg, #ffffff14, #ffffff0a); --glow: .66;
   --hi: #ffffffc7; --lo: #ffffff66; --hair: #ffffff1c; --core: #00000052; --dome: #ffffff38; --sole: #ffffff1f; --seam: #00000073; --hi-chip: #ffffff99; --lo-chip: #ffffff47; --dome-chip: #ffffff29; --sole-chip: #ffffff14; --hi-quiet: #ffffff40;
-  --hi-pink: #ffffff8c; --lo-pink: #ffffff38; --core-pink: #d93a6e3d; --dome-pink: #ffffff1f; --sole-pink: #c92f6333;
+  --hi-pink: #ffc4d7; --lo-pink: #ffabc6; --core-pink: #c2386a66;
   --drop: 0 1px 3px #0000004d, 0 5px 16px #00000040; --drop-over: 0 2px 5px #00000066, 0 8px 24px #0000008c; --drop-md: 0 2px 8px #00000052, 0 20px 56px #0000008c; --drop-lg: 0 2px 6px #00000052, 0 10px 34px #00000066; --drop-chip: 0 1px 2px #0000003d, 0 3px 8px #0000003d;
   /* 亮粉 tint-strong（配 --on-tint）：侧栏当前项、打开着的消息、选中的 UP、播放窗的“评论”标签、自己发的消息；tint-fill 给主按钮和开关；tint 是淡粉，给直播间里自己的发言 */
   /* 选中：无色玻璃。列表行、二级标签、分段、勾选、正在播放的选集都用它 */
@@ -64,7 +62,7 @@
   --mat-dock: linear-gradient(180deg, #ffffff, #ffffff80), #f3f4f6; --mat-clear: linear-gradient(180deg, #ffffffa6, #ffffff59), #f7f8fa8c; --mat-float: linear-gradient(180deg, #ffffff99, #ffffff59), #f7f8fa80; --mat-rest: #f8f9fa;
   --tone-clear: saturate(1.9) contrast(.5) brightness(1.38); --tone-float: saturate(2) contrast(.36) brightness(1.32); --lift: 1.5; --blur-edge: blur(7px) saturate(1.3); --edge: linear-gradient(180deg, #ffffffb3, #ffffff80 50%, #ffffff00); --mat-inspector: linear-gradient(180deg, #ffffffb3, #ffffff80); --glow: .5;
   --hi: #fff; --lo: #ffffffe6; --hair: #00000012; --core: #1e283226; --dome: #ffffff; --sole: #1e283221; --seam: #1e283233; --hi-chip: #fff; --lo-chip: #ffffffb3; --dome-chip: #ffffff80; --sole-chip: #1e283214; --hi-quiet: #ffffff80;
-  --hi-pink: #ffffffa6; --lo-pink: #ffffff4d; --core-pink: #d93a6e3d; --dome-pink: #ffffff24; --sole-pink: #c92f632e;
+  --hi-pink: #ffc9da; --lo-pink: #ffb3cb; --core-pink: #c2386a59;
   --drop: 0 1px 3px #0000001f, 0 5px 16px #0000001a; --drop-over: 0 2px 5px #00000033, 0 8px 24px #0000003d; --drop-md: 0 2px 8px #00000024, 0 20px 56px #0000003d; --drop-lg: 0 2px 6px #0000001a, 0 10px 32px #00000024; --drop-chip: 0 1px 2px #00000024, 0 2px 8px #0000001f;
   --sel: linear-gradient(#00000012, #00000012);
   --tint: linear-gradient(180deg, #fb729924, #fb72991c); --tint-rim: inset 0 1px 1px -.5px #ffffffb3, inset 0 0 0 .5px #e8558429;
@@ -84,13 +82,16 @@
   --rim-lg: inset 1.25px 2px 1.5px -1px var(--hi), inset -1.25px -1.75px 1.5px -1px var(--lo), inset 0 0 0 .5px var(--hair), inset 0 0 11px 1px var(--core), inset 6px 20px 26px -16px var(--dome), inset -6px -20px 26px -16px var(--sole), 0 0 0 .5px var(--seam);
   --rim-chip: inset .75px 1.25px 1px -.75px var(--hi-chip), inset -.75px -1px 1px -.75px var(--lo-chip), inset 0 0 0 .5px var(--hair), inset 1px 6px 8px -5px var(--dome-chip), inset -1px -6px 8px -5px var(--sole-chip);
   --rim-quiet: inset 0 1px 1px -.5px var(--hi-quiet), inset 0 0 0 .5px var(--hair);
-  --rim-pink: inset 1px 1.5px 1px -.75px var(--hi-pink), inset -1px -1.25px 1px -.75px var(--lo-pink), inset 0 0 4px .5px var(--core-pink), inset 2px 8px 10px -6px var(--dome-pink), inset -2px -8px 11px -6px var(--sole-pink);
+  /* 粉玻璃的边：上下各一道同色亮线，贴边深一圈 */ --rim-pink: inset 0 1px .5px var(--hi-pink), inset 0 -1px .5px var(--lo-pink), inset 0 0 6px .5px var(--core-pink);
   /* 投影跟着背后的明暗走：停在空底上时轻，有封面从下面经过时（外壳给顶栏加 data-under）加深 */
   --glass-shadow: var(--rim-lg), var(--drop-lg); --shadow: var(--rim-md), var(--drop-md); --shadow-lg: var(--rim-lg), var(--drop-md); --clear-shadow: var(--rim), var(--drop);
   --sel-rim: var(--rim-quiet); --fill-rim: var(--rim-quiet); --thumb-rim: var(--rim-quiet), var(--drop-chip); --knob: linear-gradient(180deg, #ffffff, #f1f2f5); --knob-rest: inset 0 -2px 3px -1px #1e28322e, 0 0 0 .5px #0000001f, 0 1px 2px #0000003d, 0 2px 6px #00000040; --knob-rim: inset .75px 1.25px 1px -.75px #fff, inset -.75px -1px 1px -.75px #ffffffb3, inset 0 0 0 .5px #ffffff59, inset 0 0 4px .5px #0000002e, 0 2px 8px #0006;
-  /* 有色玻璃：整块都是实的 #fb7299，只有一道细的上沿高光；大片白光会把粉冲淡，像掉色（用户 2027-01-01 否掉）。--tint-say-rim 给自己的气泡，不带外发光 */
-  --tint-strong: linear-gradient(180deg, #ff7da2, #fb7299 40%, #f7668f);
-  /* 自己的气泡：高矮不一，受光和反光只占固定 8px，字底下永远是 #fb7299 */ --tint-say: linear-gradient(180deg, #ff7da2, #fb729900 8px), #fb7299;
+  /* 有色玻璃：照真机录屏，整块是均匀的 #fb7299，立体感只靠边：上下各一道同色亮线、贴边深一圈、外面一道深粉细线。没有白色渐变，也没有彩色外发光，那两样会像掉色（用户 2027-01-01、01-02）。--tint-say-rim 给自己的气泡，不带投影。
+     背后有画面经过的那颗按钮用 class dye，颜色跟着背后明暗走，见 base.css */
+  --tint-strong: linear-gradient(180deg, #f96d96, #fb7299 45%, #fd789f);
+  /* 自己的气泡：高矮不一，深浅变化只占顶上 12px，字底下永远是 #fb7299 */ --tint-say: linear-gradient(180deg, #f96d96, #fb729900 12px), #fb7299;
+  --dye-shadow: var(--rim-pink), 0 0 0 .5px #a3295873, var(--drop);
+  /* 飞行的透镜：一圈细亮边、上下内侧各一道弧光，投影比平时远 */ --fly-rim: inset 0 0 0 .5px #ffffff6b, inset 0 1.5px 2px -.5px #ffffffb3, inset 0 -1.5px 2px -.5px #ffffff80, inset 0 0 8px 1px #0000001f, 0 0 0 .5px #00000038, var(--drop);
   --tint-fill: var(--tint-strong); --on-tint: #fff; --on-tint-shade: 0 1px 2px #a82a5480, 0 0 4px #c23a6a59;
-  --tint-strong-rim: var(--rim-pink), 0 1px 2px #0000002e, 0 3px 14px #fb729947; --tint-fill-rim: var(--tint-strong-rim); --tint-say-rim: var(--rim-pink);
+  --tint-strong-rim: var(--rim-pink), 0 0 0 .5px #a3295873, 0 1px 2px #0000002e, 0 3px 10px #00000029; --tint-fill-rim: var(--tint-strong-rim); --tint-say-rim: var(--rim-pink);
 }

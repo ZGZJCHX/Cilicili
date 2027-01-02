@@ -18,9 +18,8 @@
 .item > svg, .foot button > svg { transition: scale var(--t-spring) var(--spring); } .item:active > svg, .foot button:active > svg { scale: .9; transition: none; }
 .item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 2px; width: var(--pick); height: var(--pick); flex: none; margin-bottom: var(--air); border-radius: var(--pick-r); font: 500 var(--fs-xs) var(--font-title); line-height: 1; }
 .side [aria-current] { anchor-name: --nav; color: var(--on-tint) !important; text-shadow: var(--on-tint-shade); }
-/* 选中块在各项之间滑动：离侧栏左右和上边都是 10，圆角 24－10 同心。四条边用同一条弹簧，滑动中不变形。消息打开时照样是粉色 */
-.sel { position: absolute; z-index: -1; position-anchor: --nav; left: anchor(left); right: anchor(right); top: anchor(top); bottom: anchor(bottom); border-radius: var(--pick-r); background: var(--tint-strong); box-shadow: var(--tint-strong-rim); transition: top var(--t-glide) var(--glide), bottom var(--t-glide) var(--glide), left var(--t-glide) var(--glide), right var(--t-glide) var(--glide); }
-/* 改窗口大小时直接就位：不然 bottom 会慢半拍，块被拉长 */ :global(html[data-resizing]) .sel { transition: none; }
+/* 选中块：离侧栏左右和上边都是 10，圆角 24－10 同心。换项时藏起来，由 ui/glass.tsx 的透镜飞过去；飞行中选中项先用平常的字色，被透镜盖住才变白。消息打开时照样是粉色 */
+.sel { position: absolute; z-index: -1; position-anchor: --nav; left: anchor(left); right: anchor(right); top: anchor(top); bottom: anchor(bottom); border-radius: var(--pick-r); background: var(--tint-strong); box-shadow: var(--tint-strong-rim); --fly: pink; } .side[data-fly] .sel { opacity: 0; } .side[data-fly] [aria-current] { color: var(--text-2) !important; text-shadow: none; transition: none; }
 .badge { position: absolute; top: 4px; left: calc(50% + 8px); } .foot .badge { top: 1px; left: calc(50% + 4px); }
 /* 粉底上的未读数反过来：白底粉字 */ .foot [aria-expanded='true'] .badge > * { background: #fff; color: var(--accent-fill); }
 .foot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: var(--tool-air); } .foot button { position: relative; display: grid; place-items: center; width: var(--tool); height: var(--tool); border-radius: var(--pick-r); } .foot button:hover, .item:not([aria-current]):hover { background: var(--hover); } .foot [aria-expanded='true'] { color: var(--on-tint) !important; background: var(--tint-strong) !important; box-shadow: var(--tint-strong-rim); }

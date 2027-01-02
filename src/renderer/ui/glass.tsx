@@ -3,6 +3,7 @@
  *  只在出现和尺寸变化时算；元素和背后都不动时没有任何重绘。--lens 没好之前 base.css 先用普通模糊顶着。
  *  剖面和斯涅尔公式的思路来自 kube.io/blog/liquid-glass-css-svg，位移图做法参考 github.com/archisvaze/liquid-glass，没有搬代码。 */
 import { IS_PLAYER } from '@/lib/nav'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { flatNow } from './tilt'
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -36,17 +37,36 @@ function tile(r: number, bezel: number, fade: number) {
   const made: Tile = { href, ready: false, wait: Promise.all(href.map((u) => { const im = new Image(); im.src = u; return im.decode().catch(() => {}) })).then(() => new Promise<void>((ok) => requestAnimationFrame(() => { made.ready = true; ok() }))) }
   tiles.set(key, made); return made
 }
+const defsNode = () => { if (!defs) { defs = make('svg', { 'aria-hidden': 'true', style: 'position:absolute;width:0;height:0;overflow:hidden' }); document.body.append(defs) } return defs }
+const put = (e: SVGElement, a: Record<string, number>) => { for (const k in a) if (e.getAttribute(k) !== String(a[k])) e.setAttribute(k, String(a[k])) }
+type RGB = [number, number, number]
+/** 按明暗换色：暗处变成 a，亮处变成 b；lo、hi 是对应的亮度，lo > hi 就是反过来 */
+const ramp = (a: RGB, b: RGB, lo = 0, hi = 1) => a.map((v, i) => { const k = (b[i] - v) / 255 / (hi - lo); return [.3 * k, .59 * k, .11 * k, 0, v / 255 - lo * k].map((x) => +x.toFixed(4)).join(' ') }).join(' ') + ' 0 0 0 0 1'
+/** 有色玻璃的两头：背后暗就深一点，背后亮就浅一点，色相不变。元素自己的底色再盖在上面，决定透出多少 */
+const DYE: [RGB, RGB] = [[226, 78, 121], [255, 196, 216]]
+/** 空滤镜加上拼好的位移图（结果叫 m）。size 只挪八张小图 */
+function frame(t: Tile, r: number) {
+  // 滤镜区域正好等于元素，尺寸变了要在同一帧里跟着改（见 ro），否则多出来的部分会整块缺掉
+  const id = 'lens' + ++seq, f = make('filter', { id, x: 0, y: 0, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })
+  const imgs = t.href.map((href, i) => make('feImage', { href, preserveAspectRatio: 'none', result: 'p' + i })), merge = make('feMerge', { result: 'm' })
+  merge.append(make('feMergeNode', { in: 'n' }), ...imgs.map((_, i) => make('feMergeNode', { in: 'p' + i })))
+  f.append(make('feFlood', { 'flood-color': 'rgb(128,128,0)', result: 'n' }), ...imgs, merge)
+  return { id, f, size(w: number, h: number) {
+    const X = [0, r, w - r], Y = [0, r, h - r], W = [r, w - 2 * r, r], H = [r, h - 2 * r, r]
+    put(f, { width: w, height: h })
+    // 正好是胶囊时中间那段宽或高为 0：feImage 的 0 会被当成“整块”，挪到外面去
+    PARTS.forEach(([x, y], i) => put(imgs[i], W[x] > 0 && H[y] > 0 ? { x: X[x], y: Y[y], width: W[x], height: H[y] } : { x: -9, y: -9, width: 1, height: 1 }))
+  } }
+}
 /** 一块玻璃一份滤镜：改大小只挪里面八张小图，不重新解码、不换 id，所以拖窗口、增减行时折射一直在 */
-function lens(w: number, h: number, r: number, soft: number, lift: number, old?: Lens): Lens {
+function lens(w: number, h: number, r: number, soft: number, lift: number, dye: boolean, old?: Lens): Lens {
   // 越大的玻璃越厚，弯得越多，到 16 / 38 封顶：再宽就会压到面板里的字。棱宽不超过圆角，否则四角会折出硬线
   const side = Math.min(w, h), thick = soft > 8, bezel = Math.max(2, Math.min(r, Math.round(6 + side * .2), 16)), bend = Math.round(Math.min(38, 16 + side * .4)), fade = thick ? Math.min(r, bezel * 1.5) : bezel
-  const key = [r, bezel, fade, bend, soft, lift].join()
+  const key = [r, bezel, fade, bend, soft, lift, dye].join()
   if (old?.key === key) { old.size(w, h); return old }
   const at = spare.findIndex((x) => x.key === key); if (at >= 0) { const x = spare.splice(at, 1)[0]; x.size(w, h); return x }
   const t = tile(r, bezel, fade)
-  if (!defs) { defs = make('svg', { 'aria-hidden': 'true', style: 'position:absolute;width:0;height:0;overflow:hidden' }); document.body.append(defs) }
-  // 滤镜区域正好等于元素，尺寸变了要在同一帧里跟着改（见 ro），否则多出来的部分会整块缺掉
-  const id = 'lens' + ++seq, f = make('filter', { id, x: 0, y: 0, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })
+  const { id, f, size } = frame(t, r)
   // 模糊会把区域外的透明卷进来，最后把 alpha 补回 1；k 让棱上聚的光比中间亮一点
   const full = (k: number) => `${k} 0 0 0 0 0 ${k} 0 0 0 0 0 ${k} 0 0 0 0 0 0 1`
   // 棱的提亮：本色只加到 1.1，其余按明暗加白。整条乘上去会把蓝冲成青
@@ -55,36 +75,28 @@ function lens(w: number, h: number, r: number, soft: number, lift: number, old?:
   const over = (top: string, a: number, b: number, base: string, result: string) => [
     make('feColorMatrix', { in: 'm', type: 'matrix', values: `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${a} 0 ${b}`, result: 'k' }), make('feComposite', { in: top, in2: 'k', operator: 'in', result: 'e' }), make('feMerge', { result }),
   ].map((e, i) => { if (i === 2) e.append(make('feMergeNode', { in: base }), make('feMergeNode', { in: 'e' })); return e })
-  const imgs = t.href.map((href, i) => make('feImage', { href, preserveAspectRatio: 'none', result: 'p' + i })), merge = make('feMerge', { result: 'm' })
-  merge.append(make('feMergeNode', { in: 'n' }), ...imgs.map((_, i) => make('feMergeNode', { in: 'p' + i })))
   f.append(
-    make('feFlood', { 'flood-color': 'rgb(128,128,0)', result: 'n' }), ...imgs, merge,
     make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft }), make('feColorMatrix', { type: 'matrix', values: full(1), result: 'mid' }),
     make('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }), make('feGaussianBlur', { stdDeviation: thick ? 2.5 : 1.2 }), make('feColorMatrix', { type: 'matrix', values: thick ? glow(lift) : full(1.3), result: 'rim' }),
     // 大玻璃从边上的清楚到中间的磨砂多垫一层半糊的，否则像框里套框
     ...(thick ? [make('feGaussianBlur', { in: 'bent', stdDeviation: 8 }), make('feColorMatrix', { type: 'matrix', values: glow((1.1 + lift) / 2), result: 'half' }), ...over('half', 2, 0, 'mid', 'soft'), ...over('rim', 2, -1, 'soft', 'out')] : over('rim', 1, 0, 'mid', 'out')),
+    ...(dye ? [make('feColorMatrix', { in: 'out', type: 'matrix', values: ramp(...DYE) })] : []),
   )
-  const put = (e: SVGElement, a: Record<string, number>) => { for (const k in a) if (e.getAttribute(k) !== String(a[k])) e.setAttribute(k, String(a[k])) }
-  const made: Lens = { id, f, t, key, size(w, h) {
-    const X = [0, r, w - r], Y = [0, r, h - r], W = [r, w - 2 * r, r], H = [r, h - 2 * r, r]
-    put(f, { width: w, height: h })
-    // 正好是胶囊时中间那段宽或高为 0：feImage 的 0 会被当成“整块”，挪到外面去
-    PARTS.forEach(([x, y], i) => put(imgs[i], W[x] > 0 && H[y] > 0 ? { x: X[x], y: Y[y], width: W[x], height: H[y] } : { x: -9, y: -9, width: 1, height: 1 }))
-  } }
-  made.size(w, h); defs.append(f); return made
+  const made: Lens = { id, f, t, key, size }
+  made.size(w, h); defsNode().append(f); return made
 }
 /** 不用了的滤镜留几份给下一个菜单、提示用，多了就删 */
 const keep = (x?: Lens) => { if (x) { spare.push(x); if (spare.length > 12) spare.shift()!.f.remove() } }
 
 // ---- 自动挂到页面上的每块玻璃 ----
-const GLASS = '.clear, .float', worn = new Map<HTMLElement, { lens?: Lens }>()
+const GLASS = '.clear, .float, .dye', worn = new Map<HTMLElement, { lens?: Lens }>()
 function fit(e: HTMLElement) {
   const at = worn.get(e), w = Math.round(e.offsetWidth), h = Math.round(e.offsetHeight)
   if (!at) return
   if (!e.isConnected) { ro.unobserve(e); worn.delete(e); e.style.removeProperty('--lens'); keep(at.lens); return }
   if (w < 8 || h < 8) return
   const st = getComputedStyle(e), num = (k: string, d: number) => parseFloat(st.getPropertyValue(k)) || d, r = Math.max(2, Math.floor(Math.min(parseFloat(st.borderTopLeftRadius) || 0, w / 2, h / 2)))
-  const was = at.lens, x = at.lens = lens(w, h, r, num('--soft', 3), num('--lift', 1.5), was), use = () => { if (at.lens === x && e.isConnected) e.style.setProperty('--lens', `url(#${x.id})`) }
+  const was = at.lens, x = at.lens = lens(w, h, r, num('--soft', 3), num('--lift', 1.5), e.classList.contains('dye'), was), use = () => { if (at.lens === x && e.isConnected) e.style.setProperty('--lens', `url(#${x.id})`) }
   if (x === was && x.t.ready) return
   if (was && was !== x) keep(was)
   // 贴图没好之前先用普通模糊
@@ -106,21 +118,101 @@ else {
 addEventListener('keydown', (e) => { if (e.key === 'Tab' || (e.ctrlKey && e.key.toLowerCase() === 'k')) document.documentElement.dataset.kbd = '' }, true)
 addEventListener('pointerdown', () => { delete document.documentElement.dataset.kbd }, { capture: true, passive: true })
 
-// ---- 手感：按下从触点亮起，选中块滑动时轻轻提起。都是一次性的，播完不留东西 ----
+// ---- 手感：按下时玻璃鼓起来（CSS 的 [data-down]）并从触点亮起。都是一次性的，播完不留东西 ----
+const DOWN = 130
 document.addEventListener('pointerdown', (ev) => {
-  const e = (ev.target as Element).closest?.<HTMLElement>('[data-press], .clear button, .clear, nav.glass button')
+  const e = (ev.target as Element).closest?.<HTMLElement>('[data-press], .dye, .clear button, .clear, nav.glass button')
   if (!e || ev.button || flatNow() || (e as HTMLButtonElement).disabled || getComputedStyle(e).position === 'static') return
   const b = e.getBoundingClientRect(), i = document.createElement('i'), k = e.offsetWidth / b.width || 1
   i.className = 'lit'; i.ariaHidden = 'true'; i.style.cssText = `--x:${(ev.clientX - b.x) * k}px;--y:${(ev.clientY - b.y) * k}px;--d:${Math.min(96, Math.min(e.offsetWidth, e.offsetHeight) * .75)}px`
-  e.append(i)
+  e.append(i); e.dataset.down = ''
+  // 点得再快也至少鼓起来 DOWN 毫秒，不然看不见
+  const t0 = performance.now(), up = () => setTimeout(() => { delete e.dataset.down }, Math.max(0, DOWN - (performance.now() - t0)))
   const on = i.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'both' })
-  const off = () => { removeEventListener('pointerup', off); removeEventListener('pointercancel', off); void on.finished.then(() => i.dataset.out ? undefined : i.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'both' }).finished).finally(() => i.dataset.out || i.remove()) }
+  const off = () => { up(); removeEventListener('pointerup', off); removeEventListener('pointercancel', off); void on.finished.then(() => i.dataset.out ? undefined : i.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'both' }).finished).finally(() => i.dataset.out || i.remove()) }
   addEventListener('pointerup', off); addEventListener('pointercancel', off)
 }, { passive: true })
-document.addEventListener('transitionrun', (ev) => {
-  const e = ev.target as HTMLElement
-  if (!e.dataset?.glide || ev.pseudoElement || !/^(left|top)$/.test(ev.propertyName) || flatNow()) return
-  // 侧栏的选中块滑过来时，按下的光先让开，免得两个方块错着叠在一起
-  document.querySelectorAll<HTMLElement>('nav.glass .lit:not([data-out])').forEach((i) => { const o = getComputedStyle(i).opacity; i.dataset.out = '1'; void i.animate({ opacity: [o, 0] }, { duration: 80, fill: 'both' }).finished.finally(() => i.remove()) })
-  e.animate([{ scale: 1 }, { scale: 1.06, offset: .3 }, { scale: 1 }], { duration: 420, easing: 'ease-in-out' })
-})
+
+// ---- 会飞的选中块 ----
+/** 选中块平时是平的一块；切换时换成一片凸透镜飞过去：鼓起来比槽还高，把经过的图标和字折弯，边上带一点彩边，被它盖住的部分才变色；
+ *  快到时拉长压扁，最后落平。依据是 iOS 26 标签栏的逐帧录屏（docs/UI-语言.md 第 6 节）。
+ *  轨迹先算成关键帧再交给合成线程播，飞完就拆掉，静止时没有任何开销。 */
+interface Box { x: number; y: number; w: number; h: number }
+interface Fly { el: HTMLElement; to: Box; dx: number; dy: number; t0: number; pos: [number, number][]; end(): void }
+const flying = new Map<HTMLElement, Fly>()
+const HZ = 240, RESPONSE = .39, W0 = 2 * Math.PI / RESPONSE, ZETA = .85
+/** 红绿蓝各折多少，差出来的就是彩边 */
+const SPLIT = [1, .93, .86]
+/** 走到第几步时在哪、多快（0 起点，1 终点）；拉长是另一根慢一点的弹簧，被速度带着走，所以减速时才最长 */
+function path(dist: number, v0: number) {
+  const pos: [number, number][] = [], out: { p: number; s: number; up: number }[] = []
+  let p = 0, v = v0, s = 0, sv = 0, up = 0, i = 0
+  const dt = 1 / HZ, pull = Math.min(1, dist / 90) * .034
+  for (; i < HZ * .9; i++) {
+    pos.push([p, v]); out.push({ p, s, up })
+    v += (W0 * W0 * (1 - p) - 2 * ZETA * W0 * v) * dt; p += v * dt
+    sv += (900 * (Math.min(.3, Math.abs(v) * pull) - s) - 38 * sv) * dt; s += sv * dt
+    // 起飞约 70ms 鼓满，走完九成开始落
+    const far = Math.abs(1 - p) > .1 && i < HZ * .5; up += ((far ? 1 : 0) - up) * dt * (far ? 34 : 15)
+    if (i > HZ * .3 && Math.abs(1 - p) < .002 && Math.abs(v) < .03 && Math.abs(s) < .006 && up < .03) break
+  }
+  return { pos, out }
+}
+const tint = new Map<string, { id: string; t: Tile; size(w: number, h: number): void; bend(k: number): void }>()
+function flyLens(w: number, h: number, r: number, pink: boolean) {
+  const light = document.documentElement.dataset.theme === 'light', bezel = Math.round(Math.min(r, 20)), key = [r, bezel, pink, light].join(), t = tile(r * 2, bezel * 2, bezel * 2) // 贴图画两倍大：Chromium 的位移取样不做平滑，一倍会有台阶
+  let x = tint.get(key)
+  if (!x) {
+    let soft: SVGElement
+    const maps: SVGElement[] = [], { id, f, size } = frame(t, r), max = 5 + bezel * .5
+    // 先换色再折，三个颜色通道折得不一样多，边上才有彩边
+    const color = pink ? (light ? ramp([251, 114, 153], [255, 255, 255], .985, .42) : ramp([247, 104, 145], [255, 255, 255], .12, .74)) : light ? '1.45 0 0 0 -.45 0 1.45 0 0 -.45 0 0 1.45 0 -.45 0 0 0 0 1' : '1.22 0 0 0 .05 0 1.22 0 0 .05 0 0 1.22 0 .055 0 0 0 0 1'
+    f.append(make('feColorMatrix', { in: 'SourceGraphic', type: 'matrix', values: color, result: 'c' }),
+      ...SPLIT.flatMap((k, i) => [maps[i] = make('feDisplacementMap', { in: 'c', in2: 'm', scale: 0, xChannelSelector: 'R', yChannelSelector: 'G' }), make('feColorMatrix', { type: 'matrix', values: [0, 1, 2].map((j) => (i === j ? [0, 1, 2].map((n) => +(n === i)).join(' ') : '0 0 0') + ' 0 0').join(' ') + ' 0 0 0 0 1', result: 'c' + i })]),
+      make('feComposite', { in: 'c0', in2: 'c1', operator: 'arithmetic', k2: 1, k3: 1, result: 'rg' }), make('feComposite', { in: 'rg', in2: 'c2', operator: 'arithmetic', k2: 1, k3: 1, result: 'bent' }),
+      // 只柔化靠边折弯的那一圈，中间的字保持锐利
+      soft = make('feGaussianBlur', { in: 'bent', stdDeviation: 0, result: 'soft' }), make('feColorMatrix', { in: 'm', type: 'matrix', values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0', result: 'k' }), make('feComposite', { in: 'soft', in2: 'k', operator: 'in', result: 'e' }), (() => { const g = make('feMerge', {}); g.append(make('feMergeNode', { in: 'bent' }), make('feMergeNode', { in: 'e' })); return g })())
+    defsNode().append(f); tint.set(key, x = { id, t, size, bend: (up) => { maps.forEach((m, i) => m.setAttribute('scale', (max * 2 * SPLIT[i] * up).toFixed(1))); soft.setAttribute('stdDeviation', (.55 * up).toFixed(2)) } })
+  }
+  x.size(w, h); return x
+}
+/** from、to 是选中块相对 host 左上角的位置（缩放前的像素）。host 飞行期间带 data-fly：真的选中块藏起来，选中项的字先用平常的颜色 */
+export function fly(host: HTMLElement, from: Box, to: Box, pink: boolean, rest: number) {
+  const old = flying.get(host), z = host.getBoundingClientRect().width / host.offsetWidth || 1, along = Math.abs(to.y - from.y) > Math.abs(to.x - from.x) ? 'y' : 'x'
+  let vx = 0, vy = 0
+  // 飞到一半又换：从当前位置、带着当前速度接着飞
+  if (old) { const [p, v] = old.pos[Math.min(old.pos.length - 1, Math.max(0, Math.round((performance.now() - old.t0) / 1000 * HZ)))]; from = { ...old.to, x: old.to.x + old.dx * (1 - p), y: old.to.y + old.dy * (1 - p) }; vx = -old.dx * v; vy = -old.dy * v; old.end() }
+  const dist = Math.hypot(to.x + to.w / 2 - from.x - from.w / 2, to.y + to.h / 2 - from.y - from.h / 2)
+  if (flatNow() || dist < 4 || !to.w || !to.h) return
+  const b = host.getBoundingClientRect(), el = document.createElement('i'), r = Math.round(Math.min(to.w / 2, to.h / 2, 21)), x = flyLens(Math.round(to.w), Math.round(to.h), r, pink)
+  el.className = 'fly'; el.ariaHidden = 'true'; if (pink) el.dataset.pink = ''
+  el.style.cssText = `left:${b.x / z + to.x - host.scrollLeft}px;top:${b.y / z + to.y}px;width:${Math.round(to.w)}px;height:${Math.round(to.h)}px;border-radius:${r}px` + (x.t.ready ? `;--lens:url(#${x.id})` : '')
+  document.body.append(el); host.dataset.fly = ''
+  const dx = from.x + from.w / 2 - to.x - to.w / 2, dy = from.y + from.h / 2 - to.y - to.h / 2, { pos, out } = path(dist, -(vx * dx + vy * dy) / dist ** 2), n = Math.ceil(out.length / 4)
+  const keys = Array.from({ length: n + 1 }, (_, i) => {
+    const { p, s, up } = i === n ? { p: 1, s: 0, up: 0 } : out[i * 4], q = 1 - p, main = (1 + .1 * up) * (1 + s), side = (1 + .2 * up) * (1 - s * .55), w = 1 + (from.w / to.w - 1) * Math.max(0, q), h = 1 + (from.h / to.h - 1) * Math.max(0, q)
+    return { transform: `translate(${(dx * q).toFixed(2)}px, ${(dy * q).toFixed(2)}px) scale(${(w * (along === 'x' ? main : side)).toFixed(4)}, ${(h * (along === 'x' ? side : main)).toFixed(4)})` }
+  })
+  const me: Fly = { el, to, dx, dy, t0: performance.now(), pos, end() { if (flying.get(host) !== me) return; flying.delete(host); delete host.dataset.fly; el.remove() } }
+  flying.set(host, me)
+  const a = el.animate(keys, { duration: n / 60 * 1000, fill: 'forwards' }), r0 = Math.min(rest, to.w / 2, to.h / 2)
+  // 平着起飞、平着落地：折射和圆角跟着鼓起的程度走。只改这一小块，主线程忙时晚一帧也看不出
+  const step = () => { if (!el.isConnected) return; const { up } = out[Math.min(out.length - 1, Math.round(Number(a.currentTime ?? 0) / 1000 * HZ))]; x.bend(up); el.style.borderRadius = `${(r0 + (r - r0) * up).toFixed(1)}px`; if (a.playState !== 'finished') requestAnimationFrame(step) }
+  step()
+  a.onfinish = () => { if (flying.get(host) !== me) return; flying.delete(host); delete host.dataset.fly; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, fill: 'forwards' }).onfinish = () => el.remove() }
+}
+/** host 里带 data-pick 的就是选中块。key 变了就从旧位置飞到新位置；选中块的 --fly 写 pink 是粉的，不写是无色 */
+export function useFly(host: RefObject<HTMLElement | null>, key: unknown) {
+  const last = useRef<{ key: unknown; box?: Box }>({ key })
+  const pick = () => host.current?.querySelector<HTMLElement>(':scope > [data-pick]'), box = (e: HTMLElement) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })
+  // 这时 DOM 还没换，量到的是旧位置
+  if (last.current.key !== key) { const e = pick(); last.current = { key, box: e ? box(e) : undefined } }
+  useLayoutEffect(() => {
+    const e = pick(), from = last.current.box; if (!e) return
+    const pink = getComputedStyle(e).getPropertyValue('--fly').trim() === 'pink'
+    last.current.box = undefined
+    if (from) fly(host.current!, from, box(e), pink, parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0); else warmFly(box(e), pink)
+  }, [key])
+}
+/** 先把贴图解好，第一次切换就有折射 */
+export const warmFly = (b: Box, pink: boolean) => { if (b.w && b.h) flyLens(Math.round(b.w), Math.round(b.h), Math.round(Math.min(b.w / 2, b.h / 2, 21)), pink) }

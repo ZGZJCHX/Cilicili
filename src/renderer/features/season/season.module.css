@@ -95,4 +95,4 @@
 .cast dt { color: var(--text-3); overflow-wrap: anywhere; }
 .cast dd { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
 /* 看评论时标签是粉色，简介无色 */
-.hot { --bubble: var(--tint-strong); --bubble-rim: var(--tint-strong-rim); --bubble-ink: var(--on-tint); }
+.hot { --fly: pink; --bubble: var(--tint-strong); --bubble-rim: var(--tint-strong-rim); --bubble-ink: var(--on-tint); }
