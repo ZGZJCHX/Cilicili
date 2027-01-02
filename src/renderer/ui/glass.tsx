@@ -76,7 +76,7 @@ function lens(w: number, h: number, r: number, soft: number, lift: number, dye: 
     make('feColorMatrix', { in: 'm', type: 'matrix', values: `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${a} 0 ${b}`, result: 'k' }), make('feComposite', { in: top, in2: 'k', operator: 'in', result: 'e' }), make('feMerge', { result }),
   ].map((e, i) => { if (i === 2) e.append(make('feMergeNode', { in: base }), make('feMergeNode', { in: 'e' })); return e })
   // 有色玻璃照真机：整颗是一块凸透镜，背后的图案折弯放大但一点不糊，认得出来才显得透。只留一丝柔化盖住位移取样的台阶
-  if (dye) f.append(make('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G' }), make('feGaussianBlur', { stdDeviation: .45 }), make('feColorMatrix', { type: 'matrix', values: ramp(...DYE[dye], .06, .86, .3) }))
+  if (dye) f.append(make('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G' }), make('feGaussianBlur', { stdDeviation: .45 }), make('feColorMatrix', { type: 'matrix', values: ramp(...DYE[dye], .06, .86, .14) }))
   else f.append(
     make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft }), make('feColorMatrix', { type: 'matrix', values: full(1), result: 'mid' }),
     make('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }), make('feGaussianBlur', { stdDeviation: thick ? 2.5 : 1.2 }), make('feColorMatrix', { type: 'matrix', values: thick ? glow(lift) : full(1.3), result: 'rim' }),

@@ -12,14 +12,14 @@
 
 /* 侧栏：外圆角 24，内缩 10，选中块 52 见方、圆角 14（同心）。块和块之间留 12 的空，选中、悬停时不会贴在一起；窗口矮时先缩块，空隙最后才缩。
    --pick 上组边长、--tool 下组边长、--air 上组空隙、--tool-air 下组空隙 */
-.side { position: absolute; z-index: 30; left: var(--inset); top: var(--inset); bottom: var(--inset); width: 72px; display: flex; flex-direction: column; align-items: center; /* (72 - 52) / 2，四边一样 */ --pad: 10px; padding: var(--pad) 0; isolation: isolate; anchor-scope: --nav; --fly: pink; -webkit-app-region: no-drag; }
+.side { box-shadow: var(--rim-soft), var(--drop-lg); position: absolute; z-index: 30; left: var(--inset); top: var(--inset); bottom: var(--inset); width: 72px; display: flex; flex-direction: column; align-items: center; /* (72 - 52) / 2，四边一样 */ --pad: 10px; padding: var(--pad) 0; isolation: isolate; anchor-scope: --nav; --fly: pink; -webkit-app-region: no-drag; }
 .side > * { --pick: 52px; --tool: 40px; --air: var(--s3); --tool-air: var(--s2); --pick-r: calc(var(--r-lg) - 10px); }
 .side button { color: var(--text-2); transition: color var(--t-fast); } .side button:hover { color: var(--text); }
 .item > svg, .foot button > svg { transition: scale var(--t-spring) var(--spring); } .item:active > svg, .foot button:active > svg { scale: .9; transition: none; }
 .item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 2px; width: var(--pick); height: var(--pick); flex: none; margin-bottom: var(--air); border-radius: var(--pick-r); font: 500 var(--fs-xs) var(--font-title); line-height: 1; }
 .side [aria-current] { anchor-name: --nav; color: var(--on-tint) !important; text-shadow: var(--on-tint-shade); }
 /* 选中块：离侧栏左右和上边都是 10，圆角 24－10 同心。换项时藏起来，由 ui/glass.tsx 的透镜飞过去；飞行中选中项先用平常的字色，被透镜盖住才变白。消息打开时照样是粉色 */
-.sel { position: absolute; z-index: -1; position-anchor: --nav; left: anchor(left); right: anchor(right); top: anchor(top); bottom: anchor(bottom); border-radius: var(--pick-r); background: var(--tint-strong); box-shadow: var(--tint-strong-rim); } .side[data-fly] .sel { opacity: 0; }
+.sel { position: absolute; z-index: -1; position-anchor: --nav; left: anchor(left); right: anchor(right); top: anchor(top); bottom: anchor(bottom); border-radius: var(--pick-r); background: var(--tint-strong); box-shadow: var(--rim-pink-soft), 0 1px 2px #0000002e, 0 3px 10px #00000029; } .side[data-fly] .sel { opacity: 0; }
 .badge { position: absolute; top: 4px; left: calc(50% + 8px); } .foot .badge { top: 1px; left: calc(50% + 4px); }
 /* 粉底上的未读数反过来：白底粉字 */ .foot [aria-expanded='true'] .badge > * { background: #fff; color: var(--accent-fill); }
 .foot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: var(--tool-air); } .foot button { position: relative; display: grid; place-items: center; width: var(--tool); height: var(--tool); border-radius: var(--pick-r); } .foot button:hover, .item:not([aria-current]):hover { background: var(--hover); } .foot [aria-expanded='true'] { color: var(--on-tint) !important; background: var(--tint-strong) !important; box-shadow: var(--tint-strong-rim); }
