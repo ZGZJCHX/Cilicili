@@ -60,8 +60,7 @@
 .ava { position: relative; flex: none; } .ava[data-fresh]::after { content: ''; position: absolute; top: 0; right: 0; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--accent); }
 .name { display: block; max-width: 100%; font-weight: 500; font-family: var(--font-title); font-size: var(--fs-card); line-height: var(--lh-card); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .name:hover { color: var(--link); }
 .meta { display: flex; align-items: center; gap: var(--s2); height: var(--lh-sm); color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); white-space: nowrap; } .meta time { font-family: var(--font); font-size: var(--fs-xs); } .meta svg { flex: none; }
-.text { margin-top: 6px; line-height: var(--lh-read); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; width: fit-content; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
-.text[data-all] { display: block; }
+.text { margin-top: 6px; line-height: var(--lh-read); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; width: fit-content; max-width: 100%; }
 .expand { height: var(--h-sm); color: var(--link); font-size: var(--fs-sm); }
 .quote { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--line-strong); color: var(--text-2); font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .pics { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; } .pics button > div { width: 72px; height: 72px; border-radius: var(--r-md); }

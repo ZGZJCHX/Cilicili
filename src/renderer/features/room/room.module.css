@@ -5,7 +5,6 @@
 
 .player { container: live / inline-size; position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; color: #fff; }
 .player video { width: 100%; height: 100%; object-fit: contain; }
-.web { position: fixed; inset: 0; z-index: 600; width: var(--vw); height: var(--vh); }
 .idle { cursor: none; }
 .layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .hit { position: absolute; inset: 0; }
@@ -14,8 +13,9 @@
 .center p { position: relative; }
 .center > svg { position: relative; color: #fff; }
 .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: .45; }
-.controls { position: absolute; z-index: 2; inset: auto 0 0; display: flex; align-items: center; gap: 2px; padding: 56px 12px 8px; background: linear-gradient(transparent, #0008 45%, #000c); transition: opacity var(--t-mid); }
+.controls { position: absolute; z-index: 2; inset: auto 0 0; display: flex; align-items: center; gap: 2px; padding: 56px 12px 8px; background: linear-gradient(transparent, #0006); transition: opacity var(--t-mid); }
 .controls button { color: #fff; }
+.pill { position: relative; display: flex; align-items: center; flex: none; height: 40px; padding: 0 2px; gap: 2px; border-radius: var(--r-full); } .pill svg { filter: drop-shadow(0 0 1px #0009); }
 .reopen { position: absolute; right: 16px; bottom: 16px; }
 .controls button:hover { background: #ffffff24; }
 .controls button[data-on] { background: #ffffff24; box-shadow: none; }
@@ -54,7 +54,7 @@
 .about section + section { margin-top: var(--s5); }
 .about h2 { font-size: var(--fs-card); line-height: var(--lh-card); margin-bottom: 4px; }
 .about p { color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
-.pinned { padding: 0 12px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line); }
+.pinned { padding: 0 12px 8px; border-bottom: 1px solid var(--line); }
 .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .chips button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 4px; border-radius: var(--r-full); background: var(--c); color: #fff; font-size: var(--fs-sm); font-weight: 500; font-family: var(--font-title); }
 .chips img { width: 20px; height: 20px; border-radius: 50%; }
@@ -65,7 +65,7 @@
 .mine { background: var(--tint); box-shadow: var(--tint-rim); }
 .name { color: var(--text-3); margin-right: 8px; }
 .name:hover { color: var(--link); }
-.name.vip { color: var(--link); }
+.name.vip { color: var(--text); font-weight: 500; font-family: var(--font-title); } .name.vip:hover { color: var(--link); }
 .text { color: var(--text); }
 .emot { display: inline-block; height: 20px; vertical-align: -5px; }
 .sticker { display: inline-block; height: 48px; max-width: 120px; object-fit: contain; vertical-align: middle; }
@@ -75,6 +75,7 @@
 .tag { display: inline-flex; align-items: center; height: 16px; margin-right: 6px; padding: 0 4px; border-radius: var(--r-xs); background: var(--surface-3); font-size: var(--fs-mini); line-height: var(--lh-mini); vertical-align: 1px; color: var(--text-2); white-space: nowrap; }
 .list li.notice { color: var(--warn); }
 .list li.sc { padding: 4px 0; }
+.pin { padding-top: 8px; }
 .scCard { border-radius: var(--r-in); overflow: hidden; background: var(--c); color: #fff; }
 .scCard header { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--bg); color: #222; }
 .scCard header img { width: 24px; height: 24px; border-radius: 50%; }
@@ -95,7 +96,7 @@
 .field:focus-within { box-shadow: inset 0 0 0 1.5px var(--text-3); }
 .field input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; }
 .field input::placeholder { color: var(--text-3); }
-.emotes { position: absolute; z-index: 5; left: 16px; right: 16px; bottom: calc(100% + 4px); padding: 6px; border-radius: var(--r-lg); display: flex; flex-direction: column; align-items: stretch; }
+.emotes { position: absolute; z-index: 5; left: 16px; right: 16px; bottom: calc(100% + 4px); padding: 6px; border-radius: var(--r-lg); display: flex; flex-direction: column; align-items: stretch; transform-origin: calc(100% - 88px) 100%; }
 .emotes > svg { align-self: center; margin: 24px; }
 .emoteGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px; max-height: 240px; overflow-y: auto; }
 .emoteGrid button { display: grid; place-items: center; height: 52px; border-radius: var(--r-in); }

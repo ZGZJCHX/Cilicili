@@ -9,7 +9,7 @@ import { nav, useWindowTitle } from '@/lib/nav'
 import { queryClient } from '@/lib/query'
 import { player, usePlayer, type PlayTarget } from '@/lib/player-bus'
 import type { Routes } from '@/lib/types'
-import { Button, ErrorState, IconButton, Img, Page, Skeleton, Tabs, cx, hang, openMenu, toast, toastError } from '@/ui'
+import { Button, ErrorState, Fold, IconButton, Img, Page, Skeleton, Tabs, cx, hang, openMenu, toast, toastError } from '@/ui'
 import { castLines, epId, epName, neighbor, pickEpisode, progressLine, split, type Episode, type Season, type UserStatus } from './data'
 import { Episodes } from './Episodes'
 import s from './season.module.css'
@@ -157,36 +157,38 @@ function Head({ season, ep, us, onStatus }: { season: Season; ep?: Episode; us: 
 function Desc({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   return <section className={s.desc}>
-    <p className={cx('selectable', !open && 'clamp3')}>{text}</p>
+    <Fold open={open} lines={3} className="selectable">{text}</Fold>
     {text.length > 70 && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '收起简介' : '展开简介'}</button>}
   </section>
 }
 
 function Others({ season }: { season: Season }) {
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useState(false), head = useRef<HTMLHeadingElement>(null)
   const list = season.seasons ?? []
   if (list.length < 2) return null
   const at = Math.max(0, list.findIndex((x) => x.season_id === season.season_id))
   const start = Math.max(0, Math.min(at - 1, list.length - 5))
-  const shown = all ? list : list.slice(start, start + 5)
+  const row = (x: (typeof list)[number]) => <button key={x.season_id} className={s.other} aria-current={x.season_id === season.season_id} onClick={() => x.season_id !== season.season_id && nav.go('season', { seasonId: x.season_id })}>
+    <Img src={x.cover} w={44} h={58} className={s.otherCover} />
+    <span><b className="clamp1">{x.season_title}</b><small>{x.season_id === season.season_id ? '正在看' : x.new_ep?.index_show}</small></span>
+  </button>
   return <section className={s.block}>
-    <h2>同系列<small className="num">{list.length}</small></h2>
-    {shown.map((x) => <button key={x.season_id} className={s.other} aria-current={x.season_id === season.season_id} onClick={() => x.season_id !== season.season_id && nav.go('season', { seasonId: x.season_id })}>
-      <Img src={x.cover} w={44} h={58} className={s.otherCover} />
-      <span><b className="clamp1">{x.season_title}</b><small>{x.season_id === season.season_id ? '正在看' : x.new_ep?.index_show}</small></span>
-    </button>)}
-    {list.length > 5 && <Button small kind="ghost" onClick={() => setAll(!all)}>{all ? '收起' : `展开全部 ${list.length} 部`}</Button>}
+    <h2 ref={head}>同系列<small className="num">{list.length}</small></h2>
+    {/* 收起时露的是当前这部附近的 5 部，前后各收一段 */}
+    <div><Fold open={all} back={head}>{list.slice(0, start).map(row)}</Fold>{list.slice(start, start + 5).map(row)}<Fold open={all} back={head}>{list.slice(start + 5).map(row)}</Fold></div>
+    {list.length > 5 && <Button small kind="ghost" aria-expanded={all} onClick={() => setAll(!all)}>{all ? '收起' : `展开全部 ${list.length} 部`}</Button>}
   </section>
 }
 
 function Cast({ title, text }: { title: string; text?: string }) {
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useState(false), head = useRef<HTMLHeadingElement>(null)
   const lines = castLines(text)
   if (!lines.length) return null
+  const row = (l: (typeof lines)[number], i: number) => l.role ? <div key={i}><dt>{l.role}</dt><dd className="selectable">{l.name}</dd></div> : <div key={i} data-solo><dd className="selectable">{l.name}</dd></div>
   return <section className={s.block}>
-    <h2>{title}</h2>
-    <dl className={s.cast}>{(all ? lines : lines.slice(0, 6)).map((l, i) => l.role ? <div key={i}><dt>{l.role}</dt><dd className="selectable">{l.name}</dd></div> : <div key={i} data-solo><dd className="selectable">{l.name}</dd></div>)}</dl>
-    {lines.length > 6 && <Button small kind="ghost" onClick={() => setAll(!all)}>{all ? '收起' : '展开全部'}</Button>}
+    <h2 ref={head}>{title}</h2>
+    <div><dl className={s.cast}>{lines.slice(0, 6).map(row)}</dl>{lines.length > 6 && <Fold open={all} back={head}><dl className={s.cast} data-rest>{lines.slice(6).map(row)}</dl></Fold>}</div>
+    {lines.length > 6 && <Button small kind="ghost" aria-expanded={all} onClick={() => setAll(!all)}>{all ? '收起' : '展开全部'}</Button>}
   </section>
 }
 

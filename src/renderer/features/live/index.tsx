@@ -1,7 +1,7 @@
 import { useCallback, useState, type MouseEvent } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Users } from 'lucide-react'
-import { Avatar, Button, Empty, ErrorState, Img, LoadMore, Page, Skeleton, Tabs, cx, hang, openMenu } from '@/ui'
+import { Avatar, Button, Empty, ErrorState, Fold, Img, LoadMore, Page, Skeleton, Tabs, cx, hang, openMenu } from '@/ui'
 import { count } from '@/lib/format'
 import { onAirFor } from './time'
 import { nav } from '@/lib/nav'
@@ -73,15 +73,14 @@ export default function LivePage() {
   const [over, setOver] = useState(false)
   const chipRow = useCallback((el: HTMLDivElement | null) => {
     if (!el) return
-    const ro = new ResizeObserver(() => { if (el.clientWidth && el.dataset.all === undefined) setOver(el.scrollHeight > el.clientHeight + 4) })
+    const ro = new ResizeObserver(() => { if (el.clientWidth) setOver(el.clientHeight > 32) })
     ro.observe(el)
     return () => ro.disconnect()
   }, [area.parent])
   const current = tree.data?.find((a) => a.id === area.parent)
   const subs = current?.subs ?? []
-  // 收起时只露一行，把选中的小区提到前面
-  const picked = !allSubs && subs.find((x) => x.id === area.sub)
-  const chips = [{ id: 0, name: '全部' }, ...(picked ? [picked, ...subs.filter((x) => x !== picked)] : subs)]
+  // 收起时只露一行，把选中的小区提到前面；等收完再提，免得动画里跳一下
+  const chips = (all: boolean) => { const picked = !all && subs.find((x) => x.id === area.sub); return [{ id: 0, name: '全部' }, ...(picked ? [picked, ...subs.filter((x) => x !== picked)] : subs)] }
   const refresh = () => { void queryClient.resetQueries({ queryKey: ['live', 'rooms'] }); void queryClient.invalidateQueries({ queryKey: ['live', 'followed'] }) }
 
   return <Page onRefresh={refresh}>
@@ -89,9 +88,9 @@ export default function LivePage() {
     <div className={s.filter}>
       <div className={s.tabsRow}><Tabs value={area.parent} options={[{ value: 0, label: '推荐' }, ...(tree.data ?? []).map((a) => ({ value: a.id, label: a.name }))]} onChange={(v) => { setArea({ parent: v, sub: 0 }); setAllSubs(false) }} /></div>
       {subs.length > 0 && <div className={s.subs}>
-        <div ref={chipRow} data-picks="" data-all={allSubs || undefined} className={cx(s.chips, allSubs && s.all)} role="tablist">
-          {chips.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === area.sub} onClick={() => { setArea({ parent: area.parent, sub: x.id }); setAllSubs(false) }}>{x.name}</button>)}
-        </div>
+        <Fold key={area.parent} open={allSubs} peek="28px" className={s.fold}>{(full) => <div ref={chipRow} data-picks="" className={s.chips} role="tablist">
+          {chips(full).map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === area.sub} onClick={() => { setArea({ parent: area.parent, sub: x.id }); setAllSubs(false) }}>{x.name}</button>)}
+        </div>}</Fold>
         {(over || allSubs) && <Button small kind="ghost" aria-expanded={allSubs} onClick={() => setAllSubs(!allSubs)}>{allSubs ? '收起' : '全部分区'}</Button>}
       </div>}
     </div>

@@ -1,4 +1,4 @@
-/** 播放器放在哪：播放页的位置，或占满窗口的舞台（网页全屏、全屏）。搬动用 moveBefore，画面和声音都不断。 */
+/** 播放器放在哪：播放页的位置，或全屏时占满窗口的舞台。搬动用 moveBefore，画面和声音都不断。 */
 import { useNav } from '@/lib/nav'
 import { player, usePlayer, type PlayTarget } from '@/lib/player-bus'
 import type { Route } from '@/lib/types'
@@ -19,7 +19,7 @@ function move(to: HTMLElement | null) {
   if (host.isConnected && to.isConnected && to.moveBefore) to.moveBefore(host, null)
   else { const on = !video.paused; to.append(host); if (on) void video.play().catch(() => {}) }
 }
-const big = () => { const l = usePlayer.getState().layout; return l === 'web' || l === 'full' }
+const big = () => usePlayer.getState().layout === 'full'
 /** 把播放器搬到现在该在的地方 */
 export function arrange() { move(big() ? stage : slots.at(-1) ?? park) }
 
@@ -50,13 +50,13 @@ usePlayer.subscribe((a, b) => {
   if ((a.layout === 'full') !== (b.layout === 'full')) void window.bili.win.setFullscreen(a.layout === 'full')
 })
 
-let before: 'normal' | 'wide' | 'web' = 'normal'
-export function setLayout(l: 'normal' | 'wide' | 'web' | 'full') {
+let before: 'normal' | 'wide' = 'normal'
+export function setLayout(l: 'normal' | 'wide' | 'full') {
   const cur = usePlayer.getState().layout
   if (cur === l) return
   if (l === 'full') before = cur as typeof before
   usePlayer.setState({ layout: l })
 }
 /** 再按一次回到原来的样子 */
-export const toggleLayout = (l: 'wide' | 'web' | 'full') => { const cur = usePlayer.getState().layout; setLayout(cur === l ? (l === 'full' ? before : 'normal') : l) }
+export const toggleLayout = (l: 'wide' | 'full') => { const cur = usePlayer.getState().layout; setLayout(cur === l ? (l === 'full' ? before : 'normal') : l) }
 window.bili.on('win:fullscreen', (on: boolean) => { if (!on && usePlayer.getState().layout === 'full') setLayout(before) })

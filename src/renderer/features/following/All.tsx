@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowUp, ListChecks, PenLine } from 'lucide-react'
 import { useMe } from '@/lib/me'
 import { nav } from '@/lib/nav'
 import { isShown, useShown } from '@/lib/hidden'
 import { openComposer } from '@/features/composer'
 import { ShownDialog } from '@/features/pins/ShownDialog'
-import { Button, Empty, ErrorState, HeaderTabs, LoadMore, Page, Segmented, Tip, toast } from '@/ui'
+import { Button, Empty, ErrorState, HeaderTabs, LoadMore, Page, Segmented, Tip, toast, useGhost } from '@/ui'
 import type { VideoItem } from '@/lib/types'
 import { authorOf, dayOf, feedVideo, setPrefs, useFeed, usePrefs, type FeedType, type Tab } from './data'
 import { Masonry, Section, Videos } from './parts'
@@ -46,7 +46,7 @@ export function All({ tab: asked }: { tab?: Tab }) {
     <HeaderTabs value={tab} options={TABS} onChange={change} />
     <Split on={tab === 'all'} scope={kind}>
     {tab === 'all' && <div className={s.tools}><Segmented value={kind} options={KINDS} onChange={(k) => { setKind(k); top() }} /></div>}
-    <div className={s.fresh}>{fresh > 0 && <Button className="clear" busy={feed.pulling} icon={<ArrowUp size={16} />} onClick={pull}>有 {fresh} 条{tab === 'video' ? '新视频' : '新动态'}</Button>}</div>
+    <div className={s.fresh}>{fresh > 0 && <Fresh><Button className="clear" busy={feed.pulling} icon={<ArrowUp size={16} />} onClick={pull}>有 {fresh} 条{tab === 'video' ? '新视频' : '新动态'}</Button></Fresh>}</div>
     <div>
       {feed.error && !feed.items.length ? <ErrorState error={feed.error} onRetry={() => feed.refetch()} />
         : empty ? <Empty title={none ? '还没有选要显示的 UP' : feed.items.length ? '选中的 UP 最近没有更新' : '还没有更新'}>{feed.items.length ? <><Button onClick={() => setManaging(true)}>选择显示哪些 UP</Button>{stuck && !none && <Button onClick={further}>继续往前找</Button>}</> : <p>关注的 UP 发了内容会出现在这里。</p>}</Empty>
@@ -59,6 +59,7 @@ export function All({ tab: asked }: { tab?: Tab }) {
   </Page>
 }
 
+function Fresh({ children }: { children: ReactNode }) { const ref = useRef<HTMLDivElement>(null); useGhost(ref); return <div ref={ref}>{children}</div> }
 function ByDay({ items, loading }: { items: any[]; loading: boolean }) {
   const groups = useMemo(() => {
     const seen = new Set<string>(), g: Record<string, VideoItem[]> = {}

@@ -78,16 +78,25 @@ function inside(b: Electron.Rectangle): Electron.Rectangle {
   const a = screen.getDisplayMatching(b).workArea, width = Math.min(b.width, a.width), height = Math.min(b.height, a.height)
   return { width, height, x: Math.max(a.x, Math.min(b.x, a.x + a.width - width)), y: Math.max(a.y, Math.min(b.y, a.y + a.height - height)) }
 }
+const EDGE = 8, ROOM = .9
+/** 播放窗放哪：放得下就用用户调好的；放不下就宽高各留一成、居中。不贴满：贴满了看着像全屏，圆角也看不见（用户 2027-01-02） */
+function playerBox(b: Electron.Rectangle): Electron.Rectangle {
+  const a = screen.getDisplayMatching(b).workArea, at = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
+  if (b.width <= a.width - 2 * EDGE && b.height <= a.height - 2 * EDGE) return { width: b.width, height: b.height, x: at(b.x, a.x + EDGE, a.x + a.width - b.width - EDGE), y: at(b.y, a.y + EDGE, a.y + a.height - b.height - EDGE) }
+  const width = Math.round(Math.min(b.width, a.width * ROOM)), height = Math.round(Math.min(b.height, a.height * ROOM))
+  return { width, height, x: a.x + Math.round((a.width - width) / 2), y: a.y + Math.round((a.height - height) / 2) }
+}
 function watchDisplays() {
   let t: NodeJS.Timeout | undefined
   // 只管装不下的和大半在屏幕外的，用户自己拖出去一点的不动
-  const fit = () => { for (const w of appWindows()) { if (QUIET || w.isMaximized() || w.isFullScreen() || w.isMinimized()) continue; const b = w.getBounds(), n = inside(b); if (n.width < b.width || n.height < b.height || Math.abs(n.x - b.x) > b.width / 2 || Math.abs(n.y - b.y) > b.height / 2) w.setBounds(n) } }
+  const fit = () => { for (const w of appWindows()) { if (QUIET || w.isMaximized() || w.isFullScreen() || w.isMinimized()) continue; const b = w.getBounds(), big = b.width > screen.getDisplayMatching(b).workArea.width || b.height > screen.getDisplayMatching(b).workArea.height, n = big && w === playerWindow() ? playerBox(b) : inside(b); if (n.width < b.width || n.height < b.height || Math.abs(n.x - b.x) > b.width / 2 || Math.abs(n.y - b.y) > b.height / 2) w.setBounds(n) } }
   const later = () => { clearTimeout(t); t = setTimeout(fit, 800) } // 等系统自己挪完
   screen.on('display-metrics-changed', later); screen.on('display-removed', later)
 }
 function placePlayer(w: BrowserWindow) {
-  if (QUIET || w.isFullScreen() || w.isMaximized()) return
-  w.setBounds(inside(readJson<typeof PLAYER_BOUNDS>(path.join(dataDir(), 'player-bounds.json')) ?? PLAYER_BOUNDS))
+  if (w.isFullScreen() || w.isMaximized()) return
+  const b = playerBox(readJson<typeof PLAYER_BOUNDS>(path.join(dataDir(), 'player-bounds.json')) ?? PLAYER_BOUNDS)
+  QUIET ? w.setSize(b.width, b.height) : w.setBounds(b) // 测试窗口只定大小，位置留在屏幕外
 }
 let pendingRoute: unknown = null
 function openPlayer(route: unknown) {

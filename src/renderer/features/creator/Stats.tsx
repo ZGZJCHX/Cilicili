@@ -1,7 +1,7 @@
 import { Activity, useRef, useState, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import { nav } from '@/lib/nav'
-import { Button, Page, Segmented, Tabs } from '@/ui'
+import { Button, Page, Segmented, Tabs, useSlot } from '@/ui'
 import { BarList, LineChart, ShareBar } from '@/features/charts'
 import { METRICS, conclude, day, fullDay, hasSurvey, logDate, nameOf, saveCsv, trimHead, useGraph, useNum, useSource, useSurvey, type Metric, type PlayFrom } from './data'
 import { Load, Metrics, Panel, Read } from './parts'
@@ -18,9 +18,9 @@ export default function Data({ bvid }: { bvid?: string }) {
   // 看过的留在后台：时间段、指标和滚动位置切回来都还在
   const seen = useRef(new Set<View>())
   seen.current.add(v)
-  const views = <Tabs value={v} onChange={(x) => { setV(x); nav.replace('creator', { tab: 'data', bvid: x === 'arc' ? arc : undefined }) }} options={[{ value: 'all', label: '全部稿件' }, { value: 'arc', label: '单个稿件' }, { value: 'fans', label: '粉丝' }]} />
+  const [views, tabs] = useSlot(<Tabs value={v} onChange={(x) => { setV(x); nav.replace('creator', { tab: 'data', bvid: x === 'arc' ? arc : undefined }) }} options={[{ value: 'all', label: '全部稿件' }, { value: 'arc', label: '单个稿件' }, { value: 'fans', label: '粉丝' }]} />)
   const show: Record<View, ReactNode> = { all: <All views={views} />, arc: <ArchiveData bvid={arc} views={views} />, fans: <FansData views={views} /> }
-  return <>{[...seen.current].map((k) => <Activity key={k} mode={k === v ? 'visible' : 'hidden'}><div className={s.tab}><Page><div className={s.box}>{show[k]}</div></Page></div></Activity>)}</>
+  return <>{[...seen.current].map((k) => <Activity key={k} mode={k === v ? 'visible' : 'hidden'}><div className={s.tab}><Page><div className={s.box}>{show[k]}</div></Page></div></Activity>)}{tabs}</>
 }
 
 const RANGE = [{ value: -1, label: '昨日' }, { value: 0, label: '近 7 天' }, { value: 1, label: '近 30 天' }, { value: 2, label: '近 90 天' }, { value: 3, label: '累计' }]

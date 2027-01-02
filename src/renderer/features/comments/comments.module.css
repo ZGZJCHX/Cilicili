@@ -29,8 +29,6 @@
 .item[data-sub] .text { margin-top: 1px; } .item[data-sub] > .body { padding-right: 20px; }
 .item[data-sub] .text img { max-width: 36px; max-height: 36px; vertical-align: middle; } /* 楼中楼里大表情缩小，名字和头像才对得齐 */
 .item[data-sub] .who { display: inline-flex; max-width: 100%; margin-right: 8px; vertical-align: middle; white-space: nowrap; }
-.clamp { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
-.item[data-sub] .clamp { -webkit-line-clamp: 4; }
 .fold { color: var(--link); font-size: var(--fs-sm); } .fold:hover { text-decoration: underline; }
 .pics { display: grid; gap: 4px; width: max-content; max-width: 100%; margin: 8px 0; } .pics:not([data-n='1']) { width: 100%; }
 .pics[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 112px)); } .pics[data-n='3'] { grid-template-columns: repeat(3, minmax(0, 112px)); }

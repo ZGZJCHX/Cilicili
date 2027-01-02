@@ -32,8 +32,7 @@
 .meta b { font-weight: 500; font-family: var(--font-title); color: var(--text-2); }
 .actions { display: flex; margin-top: var(--s3); }
 .desc { color: var(--text-2); font-size: var(--fs-md); line-height: var(--lh-md); }
-.desc p { white-space: pre-line; overflow-wrap: anywhere; }
-.desc p:global(.clamp3) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.desc > div { white-space: pre-line; overflow-wrap: anywhere; }
 .desc button { color: var(--text-3); font-size: var(--fs-sm); margin-top: 4px; }
 .desc button:hover { color: var(--text); }
 
@@ -80,8 +79,7 @@
 
 .block > button:last-child:not(.other) { align-self: flex-start; margin-left: -12px; }
 .block { display: flex; flex-direction: column; align-items: stretch; gap: var(--s2); }
-.other { display: flex; gap: var(--s3); align-items: center; padding: 6px; border-radius: var(--r-in); min-width: 0; margin: 0 0 0 -6px; }
-.other + .other { margin-top: -8px; }
+.other { display: flex; gap: var(--s3); align-items: center; padding: 6px; border-radius: var(--r-in); width: calc(100% + 6px); margin-left: -6px; }
 .other:hover { background: var(--hover); }
 .other[aria-current='true'] { background: var(--sel); box-shadow: var(--sel-rim); }
 .other[aria-current='true'] small { color: var(--accent-text); }
@@ -89,7 +87,7 @@
 .other span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .other b { font-size: var(--fs-md); line-height: var(--lh-md); }
 .other small { color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs); }
-.cast { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.cast { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-sm); line-height: var(--lh-sm); } .cast[data-rest] { padding-top: 8px; }
 .cast div { display: grid; grid-template-columns: 38% 1fr; gap: var(--s3); }
 .cast div[data-solo] { grid-template-columns: 1fr; }
 .cast dt { color: var(--text-3); overflow-wrap: anywhere; }

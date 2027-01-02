@@ -64,8 +64,8 @@ button.tile:hover .tname, button.tile[aria-pressed='true'] .tname { color: var(-
 .reply[data-open] { grid-column: 1 / -1; }
 .rhead { display: flex; align-items: baseline; gap: 8px; line-height: var(--lh-sm); } .rhead b { font-size: var(--fs-sm); font-weight: 500; font-family: var(--font-title); color: var(--text-2); } .rhead time { flex: none; font-size: var(--fs-xs); color: var(--text-3); }
 .quote { margin-top: 2px; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-3); }
-.rtext { margin-top: 2px; line-height: var(--lh-md); overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.reply[data-open] .rtext { -webkit-line-clamp: unset; max-width: 760px; }
+.rtext { margin-top: 2px; line-height: var(--lh-md); overflow-wrap: anywhere; white-space: pre-wrap; }
+.reply[data-open] .rtext { max-width: 760px; }
 .emote { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; margin: 0 1px; }
 .rpics { display: flex; gap: 6px; margin-top: 6px; } .rpics img { width: 64px; height: 64px; border-radius: var(--r-md); object-fit: cover; }
 .rfoot { display: flex; align-items: center; gap: 16px; margin-top: 4px; font-size: var(--fs-xs); color: var(--text-3); }

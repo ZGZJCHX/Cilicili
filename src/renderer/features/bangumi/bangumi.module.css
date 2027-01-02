@@ -7,7 +7,7 @@
 .more { display: flex; justify-content: center; align-items: center; gap: var(--s3); margin-top: var(--s3); }
 
 /* 左右各外扩一个内边距，封面仍对齐页面竖轴 */
-.follow { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s3); margin: 0 -6px; }
+.follow { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s3); margin: 0 -6px; } .follow[data-rest] { padding-top: var(--s3); }
 /* 悬停底板由 ui/tilt.ts 给：外层留 6 的内边距，底板正好铺满 */
 .fcard { height: 116px; min-width: 0; padding: 6px; border-radius: var(--r-in); }
 .flift { position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--s3); min-width: 0; }
@@ -18,13 +18,14 @@
 .ftext small { color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .ftext em { margin-right: 6px; padding: 0 6px; border-radius: var(--r-xs); background: var(--hot-soft); color: var(--hot); font-style: normal; }
 
-/* 星期切换：和分段同一种外形，一条槽里一块无色玻璃；外圆角 24 = 内 18 + 6 */
-.days { display: flex; gap: 2px; margin-bottom: var(--s4); padding: 6px; border-radius: var(--r-lg); background: var(--track); }
+/* 星期切换：和分段同一种外形，一条玻璃里一块淡灰；外圆角 24 = 内 18 + 6 */
+.days { display: flex; gap: 2px; margin-bottom: var(--s4); padding: 6px; border-radius: var(--r-lg); background: var(--bar); box-shadow: var(--bar-rim); }
 .days button { flex: 1 1 0; min-width: 0; white-space: nowrap; display: flex; flex-direction: column; align-items: center; padding: 4px 0; border-radius: var(--r-in); color: var(--text-2); transition: background var(--t-fast), color var(--t-fast); }
 .days button:hover { background: var(--hover); color: var(--text); }
 .days button small { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-3); }
 .days button[data-today]:not([aria-selected='true']) b { color: var(--accent-text); }
-.days button[aria-selected='true'] { background: var(--thumb); box-shadow: var(--thumb-rim); color: var(--text); }
+.days button[aria-selected='true'] { background: var(--sel); box-shadow: var(--sel-rim); color: var(--text); }
+.days button[data-today] { --fly: pink; } .days button[data-today][aria-selected='true'] { background: var(--tint-strong); box-shadow: var(--tint-strong-rim); color: var(--on-tint); text-shadow: var(--on-tint-shade); } .days button[data-today][aria-selected='true'] small { color: inherit; }
 .tl { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--s1) var(--s4); margin: 0 -6px; }
 .titem { min-width: 0; padding: 6px; border-radius: var(--r-in); }
 .titem[data-follow] { background: var(--surface); }
@@ -39,8 +40,7 @@
 
 .filters { display: flex; flex-direction: column; gap: var(--s3); margin-bottom: var(--s5); }
 .styles { display: flex; align-items: flex-start; gap: var(--s2); }
-.chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--s1); max-height: 28px; overflow: hidden; }
-.chips[data-open] { max-height: none; }
+.fold { flex: 1; min-width: 0; } .chips { display: flex; flex-wrap: wrap; gap: var(--s1); }
 .chips button { height: 28px; padding: 0 12px; border-radius: var(--r-full); color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
 .chips button:hover { background: var(--hover); color: var(--text); }
 .chips button[aria-pressed='true'] { background: var(--sel); box-shadow: var(--sel-rim); color: var(--text); }

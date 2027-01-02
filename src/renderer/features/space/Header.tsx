@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Ban, Clapperboard, Ellipsis, ExternalLink, Link2, Mail, Radio } from 'lucide-react'
-import { Avatar, Button, IconButton, Skeleton, cx, openMenu, toast, type MenuItem } from '@/ui'
+import { Avatar, Button, Fold, IconButton, Skeleton, cx, openMenu, toast, type MenuItem } from '@/ui'
 import { PinButton } from '@/features/pins/PinButton'
 import { count, img } from '@/lib/format'
 import { nav } from '@/lib/nav'
@@ -16,7 +16,7 @@ export function Header({ mid, info, self, onTab }: { mid: number; info: any; sel
   const override = useRel((x) => x.attr[mid])
   const attr: number = override ?? rel?.relation?.attribute ?? (info?.is_followed ? 2 : 0)
   const followsMe = [1, 2, 6].includes(rel?.be_relation?.attribute)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false), [over, setOver] = useState(false)
   const name: string = info?.name ?? ''
   const photo = https(info?.top_photo_v2?.l_img || (info?.top_photo ? (info.top_photo.includes('//') ? info.top_photo : 'https://i0.hdslb.com/' + info.top_photo) : ''))
   const url = `https://space.bilibili.com/${mid}`
@@ -42,7 +42,7 @@ export function Header({ mid, info, self, onTab }: { mid: number; info: any; sel
             {live && <button type="button" className={s.live} onClick={() => nav.go('room', { id: live.roomid })}><Radio size={13} />直播中</button>}
           </div>
           {!!info.official?.title && <p className={cx(s.official, 'clamp1')} title={info.official.title + (info.official.desc ? ' · ' + info.official.desc : '')} data-org={info.official.type === 1 || undefined}><BadgeCheck size={15} />{info.official.title}</p>}
-          <p className={cx(s.sign, 'selectable', !open && 'clamp1')} title={open ? undefined : info.sign} onClick={() => info.sign?.length > 40 && setOpen(!open)}>{info.sign || '这个人还没有写签名'}</p>
+          <div title={open ? undefined : info.sign} onClick={() => (over || open) && setOpen(!open)}><Fold open={open} lines={1} onOver={setOver} className={cx(s.sign, 'selectable')}>{info.sign || '这个人还没有写签名'}</Fold></div>
         </> : <><Skeleton w={220} h={26} /><Skeleton w={300} style={{ marginTop: 12 }} /><Skeleton w={420} style={{ marginTop: 12 }} /></>}
       </div>
     </div>

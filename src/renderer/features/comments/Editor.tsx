@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { AtSign, Clock, ImagePlus, Smile, X } from 'lucide-react'
 import { A, api } from '@/lib/api'
 import { count, img } from '@/lib/format'
-import { Avatar, Button, IconButton, Spinner, cx, toast, toastError } from '@/ui'
+import { cssZoom } from '@/lib/settings'
+import { Avatar, Button, Fold, IconButton, POPUP_OUT, Spinner, cx, popup, toast, toastError, usePresence } from '@/ui'
 import { uploadPicture } from './store'
 import type { Picture } from './types'
 import s from './Editor.module.css'
@@ -39,6 +40,8 @@ export function Editor({ placeholder = '发一条友善的评论', autoFocus, al
     return () => { removeEventListener('pointerdown', down, true); removeEventListener('keydown', k, true) }
   }, [panel])
 
+  const [emotes, emotesOut] = usePresence(panel, POPUP_OUT), [ats, atsOut] = usePresence(query !== null, POPUP_OUT), asked = useRef('')
+  if (query !== null) asked.current = query
   const uploading = pics.some((p) => !p.done)
   const empty = !text.trim() && !pics.length
   const open = focused || !empty || panel || !!onCancel
@@ -87,7 +90,7 @@ export function Editor({ placeholder = '发一条友善的评论', autoFocus, al
   return <div ref={box} className={s.editor} data-open={open || undefined}
     onFocus={() => setFocused(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { setFocused(false); setQuery(null) } }}>
     <div className={s.field}>
-      <textarea ref={ta} value={text} placeholder={placeholder} aria-label={placeholder} maxLength={MAX} rows={1} disabled={busy}
+      <textarea ref={ta} data-autofocus={autoFocus ? '' : undefined} value={text} placeholder={placeholder} aria-label={placeholder} maxLength={MAX} rows={1} disabled={busy}
         onChange={(e) => { setText(e.target.value); mention() }}
         onClick={mention}
         onKeyUp={(e) => { if (e.key.startsWith('Arrow') && query === null) mention() }}
@@ -99,9 +102,9 @@ export function Editor({ placeholder = '发一条友善的评论', autoFocus, al
           if (e.key === 'Escape' && onCancel) { e.stopPropagation(); onCancel() }
         }} />
       {pics.length > 0 && <div className={s.pics}>{pics.map((p) => <div key={p.id} className={s.pic}><img src={p.url} alt="待发送的图片" />{!p.done && <span><Spinner size={18} /></span>}<button type="button" aria-label="移除图片" onClick={() => setPics((x) => x.filter((q) => q.id !== p.id))}><X size={12} /></button></div>)}</div>}
-      {query !== null && <Mentions q={query} ctl={menu} onClose={() => setQuery(null)} onPick={(name, mid) => { at.current[name] = mid; const n = query.length + 1; setQuery(null); insert(`@${name} `, n) }} />}
+      {ats && <Mentions q={query ?? asked.current} leave={atsOut} ctl={menu} onClose={() => setQuery(null)} onPick={(name, mid) => { at.current[name] = mid; const n = asked.current.length + 1; setQuery(null); insert(`@${name} `, n) }} />}
     </div>
-    {open && <div className={s.bar}>
+    <Fold open={open}><div className={s.bar}>
       <IconButton label="表情" on={panel} onMouseDown={(e) => e.preventDefault()} onClick={() => setPanel(!panel)}><Smile size={20} /></IconButton>
       <IconButton label="提到某人" onMouseDown={(e) => e.preventDefault()} onClick={() => insert('@')}><AtSign size={20} /></IconButton>
       {allowImages && <>
@@ -112,17 +115,17 @@ export function Editor({ placeholder = '发一条友善的评论', autoFocus, al
       <span className={cx(s.hint, 'num')} data-near={text.length > MAX - 200 || undefined}>{text.length > MAX - 200 ? `${text.length} / ${MAX}` : 'Ctrl+Enter 发送'}</span>
       {onCancel && <Button small kind="ghost" onClick={onCancel}>取消</Button>}
       <Button small kind="primary" busy={busy} onClick={submit}>发送</Button>
-    </div>}
-    {panel && <Emotes onPick={(t) => insert(t)} />}
+    </div></Fold>
+    {emotes && <Emotes leave={emotesOut} onPick={(t) => insert(t)} />}
   </div>
 }
 
 /** 弹出层：下面放不下就朝上开 */
-function Pop({ className, children }: { className: string; children: ReactNode }) {
+function Pop({ className, leave, children }: { className: string; leave: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [up, setUp] = useState(false)
-  useLayoutEffect(() => { const r = ref.current!.getBoundingClientRect(), p = ref.current!.offsetParent!.getBoundingClientRect(); setUp(r.bottom > innerHeight - 8 && p.top > r.height + 60) }, [])
-  return <div ref={ref} className={cx('float', s.pop, className)} data-up={up || undefined}>{children}</div>
+  useLayoutEffect(() => { const h = ref.current!.offsetHeight * cssZoom(), p = ref.current!.offsetParent!.getBoundingClientRect(); setUp(p.bottom + 6 + h > innerHeight - 8 && p.top > h + 60) }, [])
+  return <div ref={ref} className={cx('float', popup, s.pop, className)} data-up={up || undefined} data-leave={leave || undefined} inert={leave}>{children}</div>
 }
 
 interface Packs { packages: { id: number; text: string; url: string; type: number; meta?: { size?: number }; emote: { id: number; text: string; url: string; meta?: { size?: number; alias?: string } }[] | null }[] }
@@ -133,14 +136,14 @@ const RECENT = 'reply-emotes-recent', recentId = -1
 let recent: Em[] | null = null
 const loadRecent = async () => { recent ??= (await window.bili.store.get<Em[]>(RECENT).catch(() => null)) ?? []; return recent }
 const used = (e: Em) => { recent = [{ id: e.id, text: e.text, url: e.url, meta: { alias: e.meta?.alias, size: e.meta?.size } }, ...(recent ?? []).filter((x) => x.text !== e.text)].slice(0, 40); void window.bili.store.set(RECENT, recent) }
-function Emotes({ onPick }: { onPick(text: string): void }) {
+function Emotes({ onPick, leave }: { leave: boolean; onPick(text: string): void }) {
   const q = useQuery({ queryKey: ['reply-emotes'], queryFn: () => api.get<Packs>(A + '/x/emote/user/panel/web', { business: 'reply' }), staleTime: 30 * 60e3 })
   const [id, setId] = useState(lastPack), [mine, setMine] = useState<Em[]>(recent ?? [])
   useEffect(() => { let on = true; void loadRecent().then((l) => { if (on) setMine(l) }); return () => { on = false } }, [])
   const own = q.data?.packages.filter((p) => p.emote?.length) ?? []
   const packs: Packs['packages'] = own.length && mine.length ? [{ id: recentId, text: '最近用过', url: '', type: 0, emote: mine }, ...own] : own
   const cur = packs.find((p) => p.id === id) ?? own[0]
-  return <Pop className={s.emotes}>
+  return <Pop leave={leave} className={s.emotes}>
     {!cur ? <div className={s.note}>{q.error ? <>表情没能加载<Button small onClick={() => q.refetch()}>重试</Button></> : <Spinner />}</div> : <>
       <div className={s.grid} data-kind={cur.type === 4 ? 'text' : cur.meta?.size === 2 ? 'big' : 'small'} onMouseDown={(e) => e.preventDefault()}>
         {cur.emote!.map((e) => <button type="button" key={e.id} title={e.meta?.alias ?? e.text.replace(/^\[|\]$/g, '')} onClick={() => { onPick(e.text); if (cur.type !== 4) used(e) }}>{cur.type === 4 ? e.text : <img src={img(e.url, cur.meta?.size === 2 ? 56 : 30)} alt={e.text} loading="lazy" />}</button>)}
@@ -151,7 +154,7 @@ function Emotes({ onPick }: { onPick(text: string): void }) {
 }
 
 interface AtData { groups?: { group_name: string; items?: { mid: number | string; name: string; face: string; fan?: number }[] }[] }
-function Mentions({ q, onPick, onClose, ctl }: { q: string; onPick(name: string, mid: number): void; onClose(): void; ctl: React.RefObject<{ key(e: React.KeyboardEvent): boolean } | null> }) {
+function Mentions({ q, onPick, onClose, ctl, leave }: { q: string; leave: boolean; onPick(name: string, mid: number): void; onClose(): void; ctl: React.RefObject<{ key(e: React.KeyboardEvent): boolean } | null> }) {
   const [kw, setKw] = useState(q)
   useEffect(() => { const t = setTimeout(() => setKw(q), 300); return () => clearTimeout(t) }, [q])
   const res = useQuery({ queryKey: ['reply-at', kw], queryFn: () => api.get<AtData>(A + '/x/v2/reply/at', { keyword: kw }), placeholderData: (p) => p })
@@ -166,7 +169,7 @@ function Mentions({ q, onPick, onClose, ctl }: { q: string; onPick(name: string,
     if ((e.key === 'Enter' || e.key === 'Tab') && flat[i]) { e.preventDefault(); onPick(flat[i].name, Number(flat[i].mid)); return true }
     return false
   } }
-  return <Pop className={s.at}>
+  return <Pop leave={leave} className={s.at}>
     {!flat.length ? <div className={s.note}>{res.isFetching ? <Spinner size={18} /> : res.error ? '没能搜索用户' : '没有找到这个用户'}</div> :
       <div role="listbox" onMouseDown={(e) => e.preventDefault()}>{groups.map((g) => <div key={g.group_name}><h4>{g.group_name}</h4>{g.items!.map((u) => <button type="button" role="option" id={'at-' + u.mid} key={u.mid} aria-selected={flat[i] === u} onClick={() => onPick(u.name, Number(u.mid))}><Avatar src={u.face} size={28} /><span className="clamp1">{u.name}</span>{u.fan !== undefined && <small className="num">{count(u.fan)} 粉丝</small>}</button>)}</div>)}</div>}
   </Pop>

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Copy, Download, Minus, Plus, X } from 'lucide-react'
 import { useViewer } from '.'
 import { img } from '@/lib/format'
-import { IconButton, Spinner, toast, toastError } from '@/ui'
+import { IconButton, Spinner, toast, toastError, useGhost } from '@/ui'
 import s from './viewer.module.css'
 
 export default function Viewer() {
@@ -22,6 +22,7 @@ interface View { k: number; x: number; y: number }
 function Overlay({ urls, index }: { urls: string[]; index: number }) {
   const url = urls[index]
   const stage = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null)
+  useGhost(root)
   const [nat, setNat] = useState<{ url: string; w: number; h: number } | null>(null)
   const [failed, setFailed] = useState(''), [tries, setTries] = useState(0)
   const [box, setBox] = useState({ w: 0, h: 0 })

@@ -1,7 +1,7 @@
 /** 资料库各页共用：页头、多选、网格、按键式加载。 */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
-import { Button, cx } from '@/ui'
+import { Button, cx, useGhost } from '@/ui'
 import s from './library.module.css'
 
 /** 吸顶的本页工具条；页签在顶栏（index.tsx） */
@@ -66,10 +66,11 @@ export function Cell({ sel, id, label, dim, children }: { sel: Selection; id: st
 }
 export const Grid = ({ children, min = 248 }: { children: ReactNode; min?: number }) => <div className={s.grid} style={{ '--min': min + 'px' } as CSSProperties}>{children}</div>
 /** 多选操作条，浮在页面底部 */
-export function ActionBar({ sel, children }: { sel: Selection; children: ReactNode }) {
-  if (!sel.active) return null
-  const n = sel.picked.length
-  return <div className={cx('float', s.bar)} role="toolbar" aria-label="多选操作">
+export const ActionBar = (p: { sel: Selection; children: ReactNode }) => (p.sel.active ? <Bar {...p} /> : null)
+function Bar({ sel, children }: { sel: Selection; children: ReactNode }) {
+  const n = sel.picked.length, ref = useRef<HTMLDivElement>(null)
+  useGhost(ref)
+  return <div ref={ref} className={cx('float', s.bar)} role="toolbar" aria-label="多选操作">
     <strong className="num">已选 {n} 项</strong>
     <Button small kind="ghost" onClick={sel.all} disabled={!sel.total}>{n && n === sel.total ? '取消全选' : '全选'}</Button>
     <i />

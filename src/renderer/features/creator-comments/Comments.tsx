@@ -6,7 +6,7 @@ import { ago, count, dateTime } from '@/lib/format'
 import { useMe } from '@/lib/me'
 import { nav } from '@/lib/nav'
 import { queryClient } from '@/lib/query'
-import { Avatar, Button, Dialog, Empty, ErrorState, IconButton, Img, LoadMore, SearchInput, Select, Skeleton, Tabs, confirm, openMenu, toast, toastError, cx, hang } from '@/ui'
+import { Avatar, Button, Dialog, Empty, ErrorState, Fold, IconButton, Img, LoadMore, SearchInput, Select, Skeleton, Tabs, confirm, openMenu, toast, toastError, cx, hang } from '@/ui'
 import { Editor, type EditorProps } from '@/features/comments/Editor'
 import { openImages } from '@/features/viewer'
 import { RichText, type RichContent } from '@/features/comments/RichText'
@@ -116,7 +116,7 @@ const isLong = (m: string) => m.length > 280 || m.split('\n').length > 6
 const Row = memo(function Row({ c, me, state, todo, active, replying, selected, emotes, one, a }: { c: C; me: number; state: boolean | null; todo: boolean; active: boolean; replying: boolean; selected: boolean; emotes: Emotes; one: boolean; a: Acts }) {
   const mine = c.mid === me
   const [open, setOpen] = useState(false)
-  const long = isLong(c.content.message)
+  const long = isLong(c.content.message), text = <RichText content={withEmotes(c.content, emotes)} />
   return <article className={s.row} data-rpid={c.rpid} data-replying={replying || undefined} data-active={active || undefined} data-selected={selected || undefined} data-one={one || undefined} onPointerDown={() => a.focus(c)}>
     <input type="checkbox" className={s.tick} aria-label={`选中 ${c.name} 的评论`} checked={selected} onChange={(e) => a.select(c, (e.nativeEvent as MouseEvent).shiftKey)} />
     <Avatar src={c.face} size={40} mid={c.mid} name={c.name} />
@@ -132,7 +132,7 @@ const Row = memo(function Row({ c, me, state, todo, active, replying, selected, 
         {!mine && state === true && <span className={s.done}>已回复</span>}
       </div>
       {c.toText && <blockquote className={cx(s.quote, 'clamp2')}><RichText content={withEmotes(c.toText, emotes)} /></blockquote>}
-      <div className={s.text} data-fold={(long && !open && !replying) || undefined}><RichText content={withEmotes(c.content, emotes)} /></div>
+      {long ? <Fold open={open || replying} lines={5} className={s.text}>{text}</Fold> : <div className={s.text}>{text}</div>}
       {long && !replying && <button type="button" className={s.fold} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '收起' : '展开全文'}</button>}
       {!!c.content.pictures?.length && <div className={s.pics}>{c.content.pictures.map((p, i) => <button type="button" key={i} aria-label="查看图片" onClick={() => openImages(c.content.pictures!.map((x) => x.img_src.replace(/^http:/, 'https:')), i)}><Img src={p.img_src} w={88} h={88} className={s.picimg} /></button>)}</div>}
       <div className={s.acts}>
@@ -145,7 +145,7 @@ const Row = memo(function Row({ c, me, state, todo, active, replying, selected, 
         {c.rcount > 0 && <button type="button" className={s.sub} onClick={() => goSource(c)}>共 <span className="num">{c.rcount}</span> 条回复</button>}
       </div>
       {c.sent?.map((r) => <div key={r.rpid} className={s.sent}><b>我</b><RichText content={withEmotes(r.content, emotes)} /></div>)}
-      {replying && <div className={s.editor}><Editor autoFocus draftKey={'cc:' + c.rpid} placeholder={`回复 @${c.name}`} onCancel={() => a.reply(null)} onSend={(d) => a.send(c, d)} /></div>}
+      <Fold open={replying}><div className={s.editor}><Editor autoFocus draftKey={'cc:' + c.rpid} placeholder={`回复 @${c.name}`} onCancel={() => a.reply(null)} onSend={(d) => a.send(c, d)} /></div></Fold>
     </div>
     {!one && <SourceLink c={c} />}
   </article>

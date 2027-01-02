@@ -10,7 +10,7 @@ import { flatNow } from './tilt'
 
 const NS = 'http://www.w3.org/2000/svg'
 interface Tile { href: string[]; ready: boolean; wait: Promise<void> }
-interface Lens { id: string; f: SVGElement; t: Tile; key: string; size(w: number, h: number): void }
+export interface Lens { id: string; f: SVGElement; t: Tile; key: string; size(w: number, h: number): void }
 const make = (t: string, a: Record<string, string | number>) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, String(a[k])); return e }
 let defs: SVGElement | undefined, seq = 0
 const tiles = new Map<string, Tile>(), spare: Lens[] = []
@@ -36,16 +36,17 @@ function tile(r: number, bezel: number, fade: number, /** 位移从边上到里�
 }
 const defsNode = () => { if (!defs) { defs = make('svg', { 'aria-hidden': 'true', style: 'position:absolute;width:0;height:0;overflow:hidden' }); document.body.append(defs) } return defs }
 const put = (e: SVGElement, a: Record<string, number>) => { for (const k in a) if (e.getAttribute(k) !== String(a[k])) e.setAttribute(k, String(a[k])) }
-/** 有色玻璃的颜色照 iOS 锁屏时钟量的：红 ×0.772+82.6，绿 ×0.98，蓝 ×0.888+30。
- *  原生只在中等明暗的壁纸上量过；页面可能全黑或全白，所以把背后收进量过的范围（TAME）。
- *  边上那圈不另配一条曲线，只加“折过来的画面和正下方差多少”：背后有东西边才有明暗，背后是纯黑纯白就没有差，也就不会凭空多出一圈固定的黑边或白边（用户 2027-01-02） */
-/** 红绿蓝各自的斜率和起点，并进下面的调色表里一步算完：多一步滤镜，滚动时显卡占用就多几个百分点 */
-const DYE = [[.772, .324], [.98, .002], [.888, .118]]
-/** 粉玻璃的取样范围每边比自己大一圈（base.css 的 .dye::before 同一个数）：原生的边上映着玻璃外面的东西，只取里面会发闷 */
+/** 有色玻璃怎么上色：不是盖一层半透明的颜色，是按背后每一点的亮度，在“同色的暗版”和“这个颜色本身”之间取。所以不发灰，背后的字还在，只是成了同色的深浅。
+ *  公式 iOS 26、27 相同：暗版 = 同色相、饱和 ×1.2、明度 ×.6；出 = 暗版 + (原色 − 暗版) × 亮度（来历和核对见 docs/有色玻璃.md）。
+ *  lo 是我们加的：背后是纯黑时也保留几成原色，不然深色页面上空着的时候又暗又闷 */
+function dye(hex: string, lo: number) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(...c), min = Math.min(...c), D = max - min || 1e-6, l = (max + min) / 2, [r, g, b] = c
+  const s = D / (l > .5 ? 2 - max - min : max + min) * 1.2, L = l * .6, h = (max === r ? (g - b) / D + 6 : max === g ? (b - r) / D + 2 : (r - g) / D + 4) * 60
+  const d = [0, 8, 4].map((n) => { const k = (n + h / 30) % 12; return Math.min(1, Math.max(0, L - s * Math.min(L, 1 - L) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))) }).map((v, i) => v + (c[i] - v) * lo)
+  return c.map((v, i) => [.2126, .7152, .0722].map((w) => ((v - d[i]) * w).toFixed(4)).join(' ') + ` 0 ${d[i].toFixed(4)}`).join(' ') + ' 0 0 0 0 1'
+}
+/** 有色玻璃的取样范围每边比自己大一圈（base.css 的 .dye::before 同一个数）：原生的边上映着玻璃外面的东西，只取里面会发闷 */
 const OUT = 24
-const TAME = ['.45 .455 .47 .52 .65 .675 .68', '.35 .355 .38 .5 .565 .57 .575', '.41 .415 .43 .51 .62 .63 .635']
-/** 边上的差值放大多少。两步算完：先各取一半，免得中途超出 1 被截掉 */
-const EDGE = .8
 /** 空滤镜加上拼好的位移图（结果叫 m）。size 只挪八张小图 */
 function frame(t: Tile, r: number, /** 滤镜比玻璃每边多出多少 */ out: number) {
   // 滤镜区域正好等于元素，尺寸变了要在同一帧里跟着改（见 ro），否则多出来的部分会整块缺掉
@@ -61,15 +62,15 @@ function frame(t: Tile, r: number, /** 滤镜比玻璃每边多出多少 */ out:
   } }
 }
 /** 一块玻璃一份滤镜：改大小只挪里面八张小图，不重新解码、不换 id，所以拖窗口、增减行时折射一直在 */
-function lens(w: number, h: number, r: number, soft: number, lift: number, dye: boolean, old?: Lens): Lens {
-  // 带宽和往里取多远是系统的数：清玻璃 36% 短边、最多 20，取 1 倍短边、最多 60；常规的 25% 和 0.8 倍。粉的最窄最陡。棱宽不超过圆角，否则四角会折出硬线
-  const side = Math.min(w, h), thick = soft > 8, pow = dye ? 2 : 0
-  const bezel = Math.max(2, Math.round(Math.min(r, dye ? Math.min(6, side * .22) : Math.min(20, side * (thick ? .25 : .36))))), bend = Math.round(dye ? Math.min(47, side + OUT - 4) : Math.min(60, side * (thick ? .8 : 1))), fade = thick ? Math.min(r, bezel * 1.5) : bezel
-  const key = [r, bezel, fade, bend, soft, lift, dye].join()
+export function lens(w: number, h: number, r: number, soft: number, lift: number, /** 有色玻璃的颜色和 lo，空的就是无色 */ tint: string, old?: Lens): Lens {
+  // 带宽和往里取多远是系统的数：清玻璃 36% 短边、最多 20，取 1 倍短边、最多 60；常规的 25% 和 0.8 倍。有色的和清玻璃同一组。棱宽不超过圆角，否则四角会折出硬线
+  const side = Math.min(w, h), thick = soft > 8
+  const bezel = Math.max(2, Math.round(Math.min(r, Math.min(20, side * (thick ? .25 : .36))))), bend = Math.round(Math.min(60, side * (thick ? .8 : 1))), fade = thick ? Math.min(r, bezel * 1.5) : bezel
+  const key = [r, bezel, fade, bend, soft, lift, tint].join()
   if (old?.key === key) { old.size(w, h); return old }
   const at = spare.findIndex((x) => x.key === key); if (at >= 0) { const x = spare.splice(at, 1)[0]; x.size(w, h); return x }
-  const t = tile(r, bezel, fade, pow)
-  const { id, f, size } = frame(t, r, dye ? OUT : 0)
+  const t = tile(r, bezel, fade, 0)
+  const { id, f, size } = frame(t, r, tint ? OUT : 0)
   // 模糊会把区域外的透明卷进来，最后把 alpha 补回 1
   const solid = '1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1', bent = (from: string) => make('feDisplacementMap', { in: from, in2: 'm', scale: bend * 2, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' })
   // 面板棱上的提亮（菜单底下压得暗，不提的话弯折看不见）：本色只加到 1.1，其余按明暗加白。整条乘上去会把蓝冲成青
@@ -78,9 +79,8 @@ function lens(w: number, h: number, r: number, soft: number, lift: number, dye: 
   const over = (top: string, a: number, b: number, base: string, result: string) => [
     make('feColorMatrix', { in: 'm', type: 'matrix', values: `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${a} 0 ${b}`, result: 'k' }), make('feComposite', { in: top, in2: 'k', operator: 'in', result: 'e' }), make('feMerge', { result }),
   ].map((e, i) => { if (i === 2) e.append(make('feMergeNode', { in: base }), make('feMergeNode', { in: 'e' })); return e })
-  const tame = (t: string[], result: string) => { const e = make('feComponentTransfer', { in: 'mid', result }); t.forEach((v, i) => e.append(make('feFunc' + 'RGB'[i], { type: 'table', tableValues: v.split(' ').map((x) => +(+x * DYE[i][0] + DYE[i][1]).toFixed(4)).join(' ') }))); return e }
-  // 有色玻璃：背后先糊匀，再折边，最后染色。先糊后染，所以整块匀净没有碎斑，又跟着背后明暗走
-  if (dye) f.append(make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft, result: 'mid' }), bent('mid'), tame(TAME, 'core'), make('feComposite', { operator: 'arithmetic', in: 'core', in2: 'bent', k1: 0, k2: .5, k3: EDGE / 2, k4: 0, result: 'sum' }), make('feComposite', { operator: 'arithmetic', in: 'sum', in2: 'mid', k1: 0, k2: 2, k3: -EDGE, k4: 0, result: 'edge' }), ...over('edge', 1.1, 0, 'core', 'both'))
+  // 有色玻璃：糊一点点、折边、染色，三步
+  if (tint) f.append(make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft, result: 'mid' }), bent('mid'), make('feColorMatrix', { in: 'bent', type: 'matrix', values: dye(tint.slice(0, 7), +tint.slice(7)) }))
   else if (!thick) f.append(bent('SourceGraphic'), make('feGaussianBlur', { stdDeviation: soft }), make('feColorMatrix', { type: 'matrix', values: solid }))
   // 面板上要读长文字，中间糊得重；从边上的清楚到中间多垫一层半糊的，否则像框里套框
   else f.append(
@@ -92,7 +92,7 @@ function lens(w: number, h: number, r: number, soft: number, lift: number, dye: 
   made.size(w, h); defsNode().append(f); return made
 }
 /** 不用了的滤镜留几份给下一个菜单、提示用，多了就删 */
-const keep = (x?: Lens) => { if (x) { spare.push(x); if (spare.length > 12) spare.shift()!.f.remove() } }
+export const keep = (x?: Lens) => { if (x) { spare.push(x); if (spare.length > 12) spare.shift()!.f.remove() } }
 
 // ---- 自动挂到页面上的每块玻璃 ----
 const GLASS = '.clear, .float, .dye', worn = new Map<HTMLElement, { lens?: Lens }>()
@@ -102,7 +102,7 @@ function fit(e: HTMLElement) {
   if (!e.isConnected) { ro.unobserve(e); worn.delete(e); e.style.removeProperty('--lens'); keep(at.lens); return }
   if (w < 8 || h < 8) return
   const st = getComputedStyle(e), num = (k: string, d: number) => parseFloat(st.getPropertyValue(k)) || d, r = Math.max(2, Math.floor(Math.min(parseFloat(st.borderTopLeftRadius) || 0, w / 2, h / 2)))
-  const was = at.lens, x = at.lens = lens(w, h, r, num('--soft', 3), num('--lift', 1.5), e.classList.contains('dye'), was), use = () => { if (at.lens === x && e.isConnected) { e.style.setProperty('--lens', `url(#${x.id})`); if (e.classList.contains('dye')) { e.style.setProperty('--round', r + 'px'); e.style.setProperty('--bare', 'var(--dye)') } } }
+  const was = at.lens, x = at.lens = lens(w, h, r, num('--soft', 3), num('--lift', 1.5), e.classList.contains('dye') ? st.getPropertyValue('--dye-top').trim() : '', was), use = () => { if (at.lens === x && e.isConnected) { e.style.setProperty('--lens', `url(#${x.id})`); if (e.classList.contains('dye')) { e.style.setProperty('--round', r + 'px'); e.style.setProperty('--bare', 'var(--dye)') } } }
   if (x === was && x.t.ready) return
   if (was && was !== x) keep(was)
   // 贴图没好之前先用普通模糊
@@ -111,7 +111,7 @@ function fit(e: HTMLElement) {
 // 回调在这一帧画出来之前跑，当场改好就不会露出缺块；拖窗口时也是每帧最多一次
 const ro = new ResizeObserver((list) => { for (const { target } of list) fit(target as HTMLElement) })
 const wear = (e: HTMLElement) => { if (!worn.has(e)) { worn.set(e, {}); ro.observe(e) } }
-// 播放窗口的浮层会盖在视频上：不做实时模糊，base.css 换成实底，只留边缘光影
+// 播放窗口的浮层会盖在视频上，不能用 backdrop-filter：base.css 先换成实底，整个落在画面里的由 videoGlass.tsx 换成玻璃
 if (IS_PLAYER) document.documentElement.dataset.video = ''
 else {
   document.querySelectorAll<HTMLElement>(GLASS).forEach(wear)
@@ -120,6 +120,8 @@ else {
   new MutationObserver(() => { for (const e of [...worn.keys()]) fit(e) }).observe(document.documentElement, { attributeFilter: ['data-theme'] })
 }
 
+// 开关、滑块按住时那一小片清玻璃：大小固定，各一份滤镜，全局共用。播放窗不给（会盖在视频上），那里退回半透明白
+if (!IS_PLAYER) setTimeout(() => { for (const [k, w, h, r] of [['--knob-lens', 44, 32, 16], ['--thumb-lens', 26, 18, 9]] as const) { const x = lens(w, h, r, .4, 1.5, ''); void x.t.wait.then(() => document.documentElement.style.setProperty(k, `url(#${x.id})`)) } }, 1500)
 // 焦点是键盘带进来的还是鼠标点的：输入框被点击也算 :focus-visible，只能自己记（搜索框用）
 addEventListener('keydown', (e) => { if (e.key === 'Tab' || (e.ctrlKey && e.key.toLowerCase() === 'k')) document.documentElement.dataset.kbd = '' }, true)
 addEventListener('pointerdown', () => { delete document.documentElement.dataset.kbd }, { capture: true, passive: true })
@@ -189,8 +191,23 @@ function behind(host: HTMLElement) {
   for (let e: HTMLElement | null = host; e && left > .01; e = e.parentElement) { const v = rgba(getComputedStyle(e).backgroundColor), a = v[3] ?? 1; c = c.map((x, i) => x + v[i] * a * left); left *= 1 - a }
   return c
 }
+/** 有自己底板的才算一条栏；设置、收藏夹那种直接排在页面上的列表不算 */
+const bar = (host: HTMLElement) => { const s = getComputedStyle(host); return host.classList.contains('glass') || s.backgroundImage !== 'none' || (rgba(s.backgroundColor)[3] ?? 1) > 0 }
+/** box-shadow 里往外的投影，最多两层；细黑线（几乎不糊的）不算，那是边 */
+function drops(v: string) {
+  const out = v.split(/,(?![^(]*\))/).filter((x) => !x.includes('inset')).map((x) => { const n = x.replace(/rgba?\([^)]*\)/, '').match(/-?[\d.]+(?=px)/g)?.map(Number) ?? []; return [n[1] ?? 0, (n[2] ?? 0) / 2, rgba(x)[3] ?? 1, n[3] ?? 0] }).filter((x) => x[1] >= 1 && x[2] > 0)
+  return [out[0] ?? [0, 1, 0, 0], out[1] ?? [0, 1, 0, 0]]
+}
+/** 一次底色拆成顶上的颜色、到底下差多少（都已乘透明度） */
+function layers(paint: string) {
+  const all = paint.match(/rgba?\([^)]*\)/g) ?? [paint], pre = (v: string) => { const c = rgba(v), a = c[3] ?? 1; return [...c.slice(0, 3).map((x) => x / 255 * a), a] }, flat = pre(all[0]), foot = pre(all.at(-1)!)
+  return { flat, fall: foot.map((v, i) => v - flat[i]) }
+}
+const bumps = new WeakMap<HTMLElement, Animation>()
 /** from、to 是选中块在 host 可见范围里的位置（缩放前的像素）。host 的 data-fly：空 = 飞行中，真的选中块藏起来、选中项先当没选中画；land = 刚落地，不许有过渡 */
-function fly(host: HTMLElement, item: HTMLElement, from: Box, to: Box) {
+function fly(host: HTMLElement, item: HTMLElement, from: Box, to: Box, /** 起点的底色；和终点一样就不传 */ start?: string) {
+  // 上一次整条栏的弹动还没播完：先停掉再量，不然位置会按放大过的栏算，整片偏出去；从眼前的大小接着弹
+  const left = (parseFloat(getComputedStyle(host).scale) || 1) - 1; bumps.get(host)?.cancel()
   const old = flying.get(host), hb = host.getBoundingClientRect(), z = hb.width / host.offsetWidth || 1, along = Math.abs(to.y - from.y) > Math.abs(to.x - from.x) ? 'y' : 'x'
   let vx = 0, vy = 0
   // 飞到一半又换：从当前位置、带着当前速度接着飞
@@ -204,33 +221,41 @@ function fly(host: HTMLElement, item: HTMLElement, from: Box, to: Box) {
   const lo = (along === 'y' ? Math.min(from.y, to.y) : Math.min(from.x, to.x)) - 40, hi = (along === 'y' ? Math.max(from.y + from.h, to.y + to.h) : Math.max(from.x + from.w, to.x + to.w)) + 40
   const light = !!item.closest('[data-theme]')?.matches("[data-theme='light']"), bed = behind(host), cx = to.x + to.w / 2, cy = to.y + to.h / 2
   // 鼓起、拉长都按像素封顶，不然长条的列表项会胀出去一大截
-  const [lng, wid] = along === 'x' ? [to.w, to.h] : [to.h, to.w], /* 每边鼓出 8px 是原生的；方块再横着多 4，才会冒出侧栏 */ lift = wid > 120 ? 12 : along === 'y' ? 24 : 16, rise = 16
+  const [lng, wid] = along === 'x' ? [to.w, to.h] : [to.h, to.w], /* 每边鼓出 8px 是原生的；方块再横着多 4，才会冒出侧栏 */ lift = wid > 120 ? 12 : along === 'y' ? 24 : Math.min(24, Math.max(16, wid * .46)), rise = 16
   const dx = from.x + from.w / 2 - cx, dy = from.y + from.h / 2 - cy, { pos, out } = path(dist, lng + rise, wid + lift, -(vx * dx + vy * dy) / dist ** 2), n = Math.ceil(out.length / 4), ms = n / 60 * 1000
   const pose = (i: number) => {
     const { p, main, side, drift, up } = i >= out.length ? { p: 1, main: 1, side: 1, drift: 0, up: 0 } : out[Math.max(0, i)], q = 1 - p, k = Math.max(0, Math.min(1, q)), go = drift / dist
     const w = (to.w + (from.w - to.w) * k + (along === 'x' ? rise : lift) * up) * (along === 'x' ? main : side), h = (to.h + (from.h - to.h) * k + (along === 'x' ? lift : rise) * up) * (along === 'x' ? side : main)
-    return { x: dx * (q - go), y: dy * (q - go), w, h, sx: w / to.w, sy: h / to.h, up }
+    return { p, x: dx * (q - go), y: dy * (q - go), w, h, sx: w / to.w, sy: h / to.h, up }
   }
   const at = Array.from({ length: n + 1 }, (_, i) => pose(i === n ? out.length : i * 4))
   type Step = (typeof at)[number]
   // 静止的底色，和鼓满时的清玻璃：比背后亮一点，粉的留三成颜色
-  const paint = skin.backgroundImage === 'none' ? skin.backgroundColor : skin.backgroundImage, sel = rgba(paint), [a0 = 1] = [sel[3]], flat = [...sel.slice(0, 3).map((v) => v / 255 * a0), a0]
-  // 静止的块是上下渐变，底下那个颜色和顶上差多少
-  const foot = rgba(paint.match(/rgba?\([^)]*\)/g)?.at(-1) ?? paint), fall = [...foot.slice(0, 3).map((v) => v / 255 * (foot[3] ?? 1)), foot[3] ?? 1].map((v, i) => v - flat[i])
-  const clear = [...(pink ? bed.map((v, i) => (v + (255 - v) * (light ? .5 : .16)) * .56 + Math.min(255, sel[i] * 1.2) * .44) : onto(bed, paint).map((v) => light ? v + (255 - v) * .6 : v + (255 - v) * .05)).map((v) => v / 255), 1]
-  const tone = (up: number) => { const k = Math.min(1, up * 1.15); return flat.map((v, i) => v + (clear[i] - v) * k) }
+  const paint = skin.backgroundImage === 'none' ? skin.backgroundColor : skin.backgroundImage, sel = rgba(paint), last = layers(paint), first = start ? layers(start) : last
+  // 鼓满时盖在上面的颜色（已乘透明度）：无色的几乎全清，这是系统的做法；粉的系统没有先例，只退透明度、不掺白，所以还是粉，中间透、边上浓
+  // 有色的：空白处正好是本色，图标和字透成同色的深浅（和 dye() 同一条公式，换成一层底色来画）。直接降不透明度会在浅色栏上发白，像掉色
+  const wash = (on: boolean, c: number[]) => { const a = on ? light ? .64 : .5 : light ? .5 : .06; return [...c.slice(0, 3).map((v, i) => (on ? Math.max(0, v / 255 - (1 - a) * bed[i] / 255) : a)), a] }
+  const clear = wash(pink, sel), away = start ? wash(!pink, rgba(start)) : clear
+  const tone = (flat: number[], up: number, p: number) => { const k = Math.min(1, up * 1.15), q = Math.min(1, Math.max(0, p)) ** 3; return flat.map((v, i) => v + (away[i] + (clear[i] - away[i]) * q - v) * k) }
+  const rich = (up: number, p: number) => { const q = Math.min(1, Math.max(0, p)) ** 3; return (start ? pink ? q : 1 - q : pink ? 1 : 0) * up * .8 }
+  // 投影从静止的样子起，鼓满时换成浮着的（和 tokens.css 的 --drop 同一组数），落地前再换回来
+  const low = drops(skin.boxShadow), high = light ? [[1, 1.5, .12, 0], [5, 8, .1, 0]] : [[1, 1.5, .3, 0], [5, 8, .25, 0]], drop = (up: number) => low.map((a, j) => a.map((v, i) => v + (high[j][i] - v) * Math.min(1, up)))
   // 中间放大多少：真机 1.15–1.2；长条的行按像素封顶，不然字会往两头跑
   const zoom = Math.min(pink ? .17 : .13, 9 / Math.max(to.w, to.h))
   const el = make('fly'), play = (e: HTMLElement, key: (f: Step) => Keyframe) => e.animate(at.map(key), { duration: ms, fill: 'forwards' })
   el.ariaHidden = 'true'; el.inert = true; el.dataset.theme = light ? 'light' : 'dark'
-  el.style.cssText = `left:${hb.x / z + to.x}px;top:${hb.y / z + to.y}px;width:${to.w}px;height:${to.h}px;border-radius:${round}px`
-  document.body.append(el); host.dataset.fly = ''
+  el.style.cssText = `left:${to.x}px;top:${to.y}px;width:${to.w}px;height:${to.h}px;border-radius:${round}px`
+  // 整条栏跟着鼓一下再弹回来：短边 44 以下多出 16px，越厚越少，160 以上只有 4px；约 .1s 到顶，落下时略缩过头（docs/镜片与开关.md 第 1 节，和录屏对得上）。只给有底板的；镜片放在同样大小、同样动的一层里，才不会和栏错开
+  const plate = bar(host), stage = make('fly-stage', el), long = Math.max(host.offsetWidth, host.offsetHeight), g = plate ? Math.min(.05, (16 - 12 * Math.min(1, Math.max(0, (Math.min(host.offsetWidth, host.offsetHeight) - 44) / 116))) / long) : 0
+  stage.style.cssText = `left:${hb.x / z}px;top:${hb.y / z}px;width:${host.offsetWidth}px;height:${host.offsetHeight}px`; stage.ariaHidden = 'true'; stage.inert = true
+  if (g) for (const e of [stage, host]) bumps.set(host, e.animate([0, .168, .484, .771, .832, .665, .424, .204, .046, -.043, -.077, -.076, -.057, -.034, -.015, -.002, .005, .007, 0].map((v, i) => ({ scale: 1 + v * g + left * Math.max(0, 1 - i / 4) })), { duration: 600 }))
+  document.body.append(stage); host.dataset.fly = ''
   const a = play(el, (f) => ({ transform: `translate(${f.x.toFixed(2)}px, ${f.y.toFixed(2)}px)` }))
   const full = (strip: Strip) => {
-    const N = Math.max(2, Math.round(ms / 1000 * hz)), shots = Array.from({ length: N + 1 }, (_, i): Shot => { const f = pose(i === N ? out.length : Math.min(out.length - 1, Math.round(i / N * ms / 1000 * HZ))), side = Math.min(f.w, f.h) / 2; return { x: cx + f.x, y: cy + f.y, w: f.w, h: f.h, r: round + (side * .97 - round) * Math.min(1, f.up * 1.1), up: f.up, base: tone(f.up), fall: fall.map((v) => v * (1 - Math.min(1, f.up * 1.15))) } })
+    const N = Math.max(2, Math.round(ms / 1000 * hz)), shots = Array.from({ length: N + 1 }, (_, i): Shot => { const f = pose(i === N ? out.length : Math.min(out.length - 1, Math.round(i / N * ms / 1000 * HZ))), side = Math.min(f.w, f.h) / 2; return { x: cx + f.x, y: cy + f.y, w: f.w, h: f.h, r: round + (side * .97 - round) * Math.min(1, f.up * 1.1), up: f.up, ...((k) => ({ base: tone(k.flat, f.up, f.p), fall: k.fall.map((v) => v * (1 - Math.min(1, f.up * 1.15))) }))(i < N * .3 ? first : last), drop: drop(f.up), rest: (i < N * .3 ? start ? !pink : pink : pink) ? 1 : .6, rich: rich(f.up, f.p), back: Math.min(1, f.up * 4) } })
     // 四周留一样多的整数，镜片落地时正好对齐像素
     const room = (size: number, k: 'w' | 'h') => size + 2 * Math.ceil((Math.max(...shots.map((f) => f[k])) - size) / 2 + 24), W = room(to.w, 'w'), H = room(to.h, 'h')
-    const reel = bake(strip, shots, { w: W, h: H, zoom, pull: .74, rim: .3, split: .1, rest: pink ? 1 : .6, shade: light ? .55 : 1, ink: pink && light ? [.66, .22, .43] : undefined }); if (!reel) return false
+    const reel = bake(strip, shots, { w: W, h: H, zoom, pull: .9, rim: .28, split: 1 / 14, ground: { bar: bed, page: behind(host.parentElement!), edge: !plate ? 0 : light ? -.2 : .32, r: parseFloat(getComputedStyle(host).borderTopLeftRadius) || 0 }, tint: [...(start && !pink ? rgba(start) : sel).slice(0, 3).map((v) => v / 255)], shade: light ? .55 : 1 }); if (!reel) return false
     const hold = make('fly-hold', reel.el); reel.el.className = 'fly-reel'; hold.style.cssText = `width:${W}px;height:${H}px;left:${(to.w - W) / 2}px;top:${(to.h - H) / 2}px`
     const cw = parseFloat(reel.el.style.width) / reel.cols, ch = parseFloat(reel.el.style.height) / Math.ceil(shots.length / reel.cols)
     const roll = reel.el.animate(shots.map((_, i) => ({ transform: `translate(${-(i % reel.cols) * cw}px, ${-Math.floor(i / reel.cols) * ch}px)`, easing: 'step-end' })), { duration: ms, fill: 'forwards' })
@@ -248,7 +273,7 @@ function fly(host: HTMLElement, item: HTMLElement, from: Box, to: Box) {
   }
   const got = ready(host); if (!got?.strip || !full(got.strip)) { plain(); void got?.wait.then((v) => { if (v && el.isConnected && a.playState !== 'finished') full(v) }) }
   // 不设起始时间：浏览器等这一帧真的画出来才一起开播。切页时主线程会忙上百毫秒，从现在算起会丢掉前半段
-  const me: Fly = { el, to, dx, dy, a, pos, end() { if (flying.get(host) !== me) return; flying.delete(host); delete host.dataset.fly; el.remove() } }
+  const me: Fly = { el, to, dx, dy, a, pos, end() { if (flying.get(host) !== me) return; flying.delete(host); delete host.dataset.fly; stage.remove() } }
   flying.set(host, me)
   a.onfinish = () => {
     if (flying.get(host) !== me) return
@@ -256,13 +281,15 @@ function fly(host: HTMLElement, item: HTMLElement, from: Box, to: Box) {
     flying.delete(host); host.dataset.fly = 'land'
     // 无色的底是半透明的，叠两层会深一下，直接换
     if (!pink) el.style.display = 'none'
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (!flying.has(host)) delete host.dataset.fly; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).onfinish = () => el.remove() }))
+    // 只留块本身那么大一片：投影也叠两层的话，落地那一下会重一倍（用户 2027-01-02 看到的跳变）
+    else el.style.clipPath = `inset(0 round ${round}px)`
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (!flying.has(host)) delete host.dataset.fly; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).onfinish = () => stage.remove() }))
   }
 }
 
 /** 带 data-picks 的容器里，一项取消选中、另一项选中，镜片就从旧的飞到新的。页面只加这个属性，不用写代码。
  *  选中看 aria-current / aria-selected / aria-pressed；容器或选中项上的 --fly 写 pink 是粉的，不写是无色 */
-new MutationObserver((list) => {
+const picks = new MutationObserver((list) => {
   const moved = new Map<HTMLElement, { from?: HTMLElement; to?: HTMLElement }>()
   for (const m of list) {
     const e = m.target as HTMLElement, host = e.closest<HTMLElement>('[data-picks]'), now = isOn(e.getAttribute(m.attributeName!)); if (!host || now === isOn(m.oldValue)) continue
@@ -276,6 +303,10 @@ new MutationObserver((list) => {
     // 旧的那项已经滚出可见范围：从边上飞进来，不从列表外面穿过
     if (host.scrollHeight > host.clientHeight + 1) a.y = Math.max(0, Math.min(host.clientHeight - a.h, a.y))
     if (host.scrollWidth > host.clientWidth + 1) a.x = Math.max(0, Math.min(host.clientWidth - a.w, a.x))
-    fly(host, to, a, t)
+    // 两项颜色不同（追番时间表的今天是粉的）：把旧的那项临时当选中读一次底色
+    let start: string | undefined
+    if (isPink(from) !== isPink(to)) { const k = PICKS.find((k) => to.hasAttribute(k))!, v = from.getAttribute(k); host.dataset.fly = 'land'; from.setAttribute(k, 'true'); const c = getComputedStyle(from); start = c.backgroundImage === 'none' ? c.backgroundColor : c.backgroundImage; v === null ? from.removeAttribute(k) : from.setAttribute(k, v); delete host.dataset.fly; picks.takeRecords() }
+    fly(host, to, a, t, start)
   }
-}).observe(document.documentElement, { subtree: true, attributeFilter: PICKS, attributeOldValue: true })
+})
+picks.observe(document.documentElement, { subtree: true, attributeFilter: PICKS, attributeOldValue: true })

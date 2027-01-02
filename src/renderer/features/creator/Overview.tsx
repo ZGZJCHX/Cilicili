@@ -5,7 +5,7 @@ import { A, api } from '@/lib/api'
 import { ago, img } from '@/lib/format'
 import { useMe } from '@/lib/me'
 import { nav } from '@/lib/nav'
-import { Avatar, Button, Empty, ErrorState, Img, Page, PlayBoxIcon, Segmented, Skeleton, hang, toast, toastError } from '@/ui'
+import { Avatar, Button, Empty, ErrorState, Fold, Img, Page, PlayBoxIcon, Segmented, Skeleton, hang, toast, toastError } from '@/ui'
 import { LineChart } from '@/features/charts'
 import { Editor, type EditorProps } from '@/features/comments/Editor'
 import { above, beats, conclude, day, logDate, nameOf, num, pending, rate, trimHead, useAudits, useCompare, useEmotes, useGraph, useHome, useNum, usePlayAnalyze, useReplies, type Metric, type UpReply } from './data'
@@ -116,14 +116,14 @@ function Comments() {
           <div>
             <div className={s.rhead}><b className="clamp1">{r.member.uname}</b><time>{ago(r.ctime)}</time></div>
             {r.root > 0 && r.parent_info?.content?.message && <p className={`${s.quote} clamp1`}>{r.parent_info.mid === me?.mid ? '回复我：' : '回复：'}{noAt(r.parent_info.content.message)}</p>}
-            <p className={`${s.rtext} selectable`}><Text r={r} /></p>
+            <Fold open={open === r.rpid} lines={3} className={`${s.rtext} selectable`}><Text r={r} /></Fold>
             {!!r.content.pictures?.length && <div className={s.rpics}>{r.content.pictures.slice(0, 4).map((p) => <img key={p.img_src} src={img(p.img_src, 64, 64)} alt="评论图片" loading="lazy" />)}</div>}
             <div className={s.rfoot}>
               <button type="button" aria-expanded={open === r.rpid} onClick={() => setOpen(open === r.rpid ? 0 : r.rpid)}><MessageSquare size={16} />回复</button>
               <button type="button" aria-pressed={r.action === 1} onClick={() => void like(r)}><ThumbsUp size={16} fill={r.action === 1 ? 'currentColor' : 'none'} />{r.action === 1 ? '已赞' : '点赞'}{r.like > 0 && <span className="num">{num(r.like)}</span>}</button>
               <button type="button" className="clamp1" title={r.title} onClick={() => nav.go('video', { bvid: r.bvid, reply: { root: r.root || r.rpid, rpid: r.rpid } })}>{r.title}</button>
             </div>
-            {open === r.rpid && <div className={s.editor}><Editor autoFocus allowImages placeholder={`回复 ${r.member.uname}`} draftKey={'creator-reply-' + r.rpid} onSend={send(r)} onCancel={() => setOpen(0)} /></div>}
+            <Fold open={open === r.rpid}><div className={s.editor}><Editor autoFocus allowImages placeholder={`回复 ${r.member.uname}`} draftKey={'creator-reply-' + r.rpid} onSend={send(r)} onCancel={() => setOpen(0)} /></div></Fold>
           </div>
         </article>)}</div>
         {list.length > n && <button type="button" className={s.more} onClick={() => setN(n + 10)}>再看 {Math.min(10, list.length - n)} 条<ChevronDown size={14} /></button>}</>}

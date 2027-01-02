@@ -15,7 +15,12 @@ import { cssZoom } from '@/lib/settings'
 import { useNow } from '@/lib/now'
 import { TvFace, type Face } from './TvFace'
 import { DmBoxIcon, PlayBoxIcon, UpIcon } from './icons'
+import { flatNow } from './tilt'
+import { useGhost } from './leave'
 export { TvFace, DmBoxIcon, PlayBoxIcon, UpIcon }
+export { Chev, Fold } from './Fold'
+export { useSlot } from './Slot'
+export { useGhost }
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 
@@ -25,7 +30,7 @@ const rectOf = (e: HTMLElement) => { const r = e.getBoundingClientRect(), z = cs
 // ---------- 按钮 ----------
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'default' | 'primary' | 'ghost' | 'danger'; small?: boolean; busy?: boolean; icon?: ReactNode }
 export function Button({ kind = 'default', small, busy, icon, children, className, disabled, ...p }: BtnProps) {
-  return <button type="button" data-press="" data-tint={kind === 'primary' || undefined} {...p} disabled={disabled || busy} className={cx(s.btn, kind !== 'default' && s[kind], small && s.sm, className)}>{busy ? <Spinner size={16} /> : icon}{children}</button>
+  return <button type="button" data-press="" data-tint={kind === 'primary' ? 'blue' : undefined} {...p} disabled={disabled || busy} className={cx(s.btn, kind !== 'default' && s[kind], small && s.sm, className)}>{busy ? <Spinner size={16} /> : icon}{children}</button>
 }
 /** label 必填：既是悬停提示也是读屏名称 */
 export function IconButton({ label, on, small, children, className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; on?: boolean; small?: boolean }) {
@@ -69,7 +74,7 @@ export function Segmented<T extends string | number>({ value, options, onChange 
 export function Select<T extends string | number>({ value, options, onChange, label, small }: { value: T; options: Option<T>[]; onChange(v: T): void; label?: string; /** 28 高，只在没有分段、输入框的小地方用 */ small?: boolean }) {
   return <Button small={small} aria-label={label} onClick={(e) => openMenu(e.currentTarget, options.map((o) => ({ label: o.label, on: o.value === value, onClick: () => onChange(o.value) })))}>{label && <span style={{ color: 'var(--text-3)' }}>{label}</span>}{options.find((o) => o.value === value)?.label}<ChevronDown size={14} /></Button>
 }
-export const Switch = ({ on, onChange, label }: { on: boolean; onChange(v: boolean): void; label: string }) => <button type="button" role="switch" aria-checked={on} aria-label={label} className={s.switch} onClick={() => onChange(!on)} />
+export { Switch } from './Switch'
 export function Slider({ value, min = 0, max = 1, step = 0.01, onChange, label }: { value: number; min?: number; max?: number; step?: number; onChange(v: number): void; label: string }) {
   return <input type="range" aria-label={label} className={s.slider} style={{ '--p': `${((value - min) / (max - min)) * 100}%`, '--f': (value - min) / (max - min) } as CSSProperties} {...{ min, max, step, value }} onChange={(e) => onChange(Number(e.target.value))} />
 }
@@ -95,24 +100,28 @@ export function usePresence(open: boolean, ms = 90) {
   useEffect(() => { if (open) return set(true); const t = setTimeout(() => set(false), ms); return () => clearTimeout(t) }, [open])
   return [open || keep, !open && keep] as const
 }
+/** 贴着按钮弹出的面板：从按钮长出，缩回按钮。配 usePresence(open, POPUP_OUT) 和 data-leave，transform-origin 自己设在按钮那一边 */
+export const popup = s.popup, POPUP_OUT = 220
 
 // ---------- 菜单 ----------
 export interface MenuItem { label: ReactNode; icon?: ReactNode; onClick?(): void; danger?: boolean; on?: boolean; disabled?: boolean; sep?: boolean }
-const useMenu = create<{ at: { x: number; y: number; right: number; top: number; pop: boolean } | null; items: MenuItem[] }>(() => ({ at: null, items: [] }))
+const useMenu = create<{ at: { n: number; x: number; y: number; right: number; top: number; pop: boolean } | null; items: MenuItem[] }>(() => ({ at: null, items: [] }))
+let opened = 0
 /** 在按钮下方（传元素）或鼠标处（传事件坐标）打开菜单 */
 export function openMenu(anchor: HTMLElement | { x: number; y: number }, items: MenuItem[]) {
   const r = anchor instanceof HTMLElement ? rectOf(anchor) : null, z = cssZoom(), at = anchor as { x: number; y: number }
-  useMenu.setState({ at: r ? { x: r.left, y: r.bottom + 6, right: r.right, top: r.top - 6, pop: true } : { x: at.x / z, y: at.y / z, right: at.x / z, top: at.y / z, pop: false }, items })
+  useMenu.setState({ at: r ? { n: ++opened, x: r.left, y: r.bottom + 6, right: r.right, top: r.top - 6, pop: true } : { n: ++opened, x: at.x / z, y: at.y / z, right: at.x / z, top: at.y / z, pop: false }, items })
 }
 function MenuHost() {
   const { at: now, items } = useMenu(), last = useRef(now)
   if (now) last.current = now
-  const [show, leave] = usePresence(!!now), at = show ? last.current : null
+  const [show, leave] = usePresence(!!now, POPUP_OUT), at = show ? last.current : null
   const ref = useRef<HTMLDivElement>(null)
   const [pos, set] = useState<CSSProperties>({ visibility: 'hidden' })
   const close = () => useMenu.setState({ at: null })
   useLayoutEffect(() => {
     if (!at || !ref.current) return
+    // offset 系列不受 scale 影响，长到一半也量得准；这里关掉过渡反而会吃掉入场
     const { offsetWidth: w, offsetHeight: h } = ref.current, innerWidth = window.innerWidth / cssZoom(), innerHeight = window.innerHeight / cssZoom()
     const left = at.x + w > innerWidth - 8, up = at.y + h > innerHeight - 8
     set({ left: left ? Math.max(8, at.right - w) : at.x, top: up ? Math.max(8, at.top - h) : at.y, transformOrigin: `${Math.round((at.x + at.right) / 2 - (left ? Math.max(8, at.right - w) : at.x))}px ${up ? 'bottom' : 'top'}` })
@@ -121,7 +130,7 @@ function MenuHost() {
   useEffect(() => { if (!now) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close() } if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const b = [...ref.current!.querySelectorAll<HTMLElement>('button:not(:disabled)')]; const i = b.indexOf(document.activeElement as HTMLElement); b[(i + (e.key === 'ArrowDown' ? 1 : b.length - 1)) % b.length]?.focus() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [now])
   if (!at) return null
   return createPortal(<div style={{ position: 'fixed', inset: 0, zIndex: 899, pointerEvents: leave ? 'none' : undefined }} data-hold onPointerDown={close} onWheel={close} onContextMenu={(e) => { e.preventDefault(); close() }}>
-    <div ref={ref} role="menu" className={cx('float', s.menu)} data-pop={at.pop || undefined} data-leave={leave || undefined} style={pos} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
+    <div /* 每次打开都是新的：上一个还在退场就又打开时，不接着用旧的 */ key={at.n} ref={ref} inert={leave} role={leave ? undefined : 'menu'} className={cx('float', s.menu, at.pop && s.popup)} data-pop={at.pop || undefined} data-leave={leave || undefined} style={pos} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
       {items.map((m, i) => m.sep ? <div key={i} className={s.sep} /> : <button key={i} role="menuitem" className={s.item} data-danger={m.danger || undefined} data-on={m.on || undefined} disabled={m.disabled} onClick={() => { close(); m.onClick?.() }}>{m.icon ?? (items.some((x) => x.icon) && <span className={s.noicon} />)}{m.label}{m.on && <Check size={16} className={s.check} />}</button>)}
     </div></div>, document.fullscreenElement ?? document.body)
 }
@@ -130,35 +139,57 @@ function MenuHost() {
 export function Dialog({ open, onClose, title, width = 480, top, children, footer }: { /** 靠上放：内容高度会变时用，免得整个弹窗跳 */ top?: boolean; open: boolean; onClose(): void; title: ReactNode; width?: number; children: ReactNode; footer?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { if (!open) return; const prev = document.activeElement as HTMLElement; ref.current?.focus(); const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="menu"]')) { e.preventDefault(); e.stopPropagation(); onClose() } }; addEventListener('keydown', k); return () => { removeEventListener('keydown', k); prev?.focus?.() } }, [open])
-  const [show, leave] = usePresence(open)
+  const [show, leave] = usePresence(open, 120), scrim = useRef<HTMLDivElement>(null)
+  useGhost(scrim, show)
   if (!show) return null
-  return createPortal(<div className={s.scrim} data-top={top || undefined} data-leave={leave || undefined} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}><div ref={ref} tabIndex={-1} role="dialog" aria-modal className={cx('float', s.dialog)} style={{ width, outline: 0 }}><div className={s.dhead}><span>{title}</span><IconButton label="关闭" onClick={onClose}><X size={20} /></IconButton></div><div className={s.dbody}>{children}</div>{footer && <div className={s.dfoot}>{footer}</div>}</div></div>, document.fullscreenElement ?? document.body)
+  return createPortal(<div ref={scrim} className={s.scrim} data-top={top || undefined} data-leave={leave || undefined} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}><div ref={ref} tabIndex={-1} role={leave ? undefined : 'dialog'} aria-modal className={cx('float', s.dialog)} style={{ width, outline: 0 }}><div className={s.dhead}><span>{title}</span><IconButton label="关闭" onClick={onClose}><X size={20} /></IconButton></div><div className={s.dbody}>{children}</div>{footer && <div className={s.dfoot}>{footer}</div>}</div></div>, document.fullscreenElement ?? document.body)
 }
-const useConfirm = create<{ q: { title: string; body?: ReactNode; ok: string; danger?: boolean; near?: HTMLElement; done(v: boolean): void } | null }>(() => ({ q: null }))
+let qid = 0
+const useConfirm = create<{ q: { id: number; title: string; body?: ReactNode; ok: string; danger?: boolean; near?: HTMLElement; done(v: boolean): void } | null }>(() => ({ q: null }))
 /** near 传触发按钮时，确认框贴着按钮出、没有遮罩（删一条评论这类小事）；不传是居中弹窗（清空、删稿件）。
  *  if (await confirm({ title: '删除这条评论？', ok: '删除', danger: true })) … */
-export const confirm = (q: { title: string; body?: ReactNode; ok: string; danger?: boolean; near?: HTMLElement }) => new Promise<boolean>((r) => useConfirm.setState({ q: { ...q, done: (v) => { useConfirm.setState({ q: null }); r(v) } } }))
-function ConfirmHost() { const q = useConfirm((x) => x.q); if (q?.near) return <NearConfirm q={q} near={q.near} />; return q && <Dialog open title={q.title} width={400} onClose={() => q.done(false)} footer={<><Button onClick={() => q.done(false)}>取消</Button><Button kind={q.danger ? 'danger' : 'primary'} onClick={() => q.done(true)}>{q.ok}</Button></>}>{q.body}</Dialog> }
+export const confirm = (q: { title: string; body?: ReactNode; ok: string; danger?: boolean; near?: HTMLElement }) => new Promise<boolean>((r) => useConfirm.setState({ q: { ...q, id: ++qid, done: (v) => { useConfirm.setState({ q: null }); r(v) } } }))
+function ConfirmHost() {
+  const q = useConfirm((x) => x.q), last = useRef(q); if (q?.near) last.current = q
+  const [show, leave] = usePresence(!!q?.near, POPUP_OUT), n = show ? last.current : null
+  return <>{n && <NearConfirm key={n.id} q={n} near={n.near!} leave={leave} />}{q && !q.near && <Dialog open title={q.title} width={400} onClose={() => q.done(false)} footer={<><Button onClick={() => q.done(false)}>取消</Button><Button kind={q.danger ? 'danger' : 'primary'} onClick={() => q.done(true)}>{q.ok}</Button></>}>{q.body}</Dialog>}</>
+}
 
-function NearConfirm({ q, near }: { q: { title: string; body?: ReactNode; ok: string; danger?: boolean; done(v: boolean): void }; near: HTMLElement }) {
+function NearConfirm({ q, near, leave }: { q: { title: string; body?: ReactNode; ok: string; danger?: boolean; done(v: boolean): void }; near: HTMLElement; leave: boolean }) {
   const ref = useRef<HTMLDivElement>(null), [pos, set] = useState<CSSProperties>({ visibility: 'hidden' })
   useLayoutEffect(() => {
     const r = rectOf(near), innerWidth = window.innerWidth / cssZoom(), innerHeight = window.innerHeight / cssZoom(), h = ref.current!.offsetHeight, up = r.bottom + 6 + h > innerHeight - 8, left = Math.min(innerWidth - 288, Math.max(8, r.right - 280))
     set({ left, top: up ? Math.max(8, r.top - 6 - h) : r.bottom + 6, transformOrigin: `${r.x + r.width / 2 - left}px ${up ? '100%' : '0'}` })
     ref.current!.querySelectorAll('button')[1]?.focus({ preventScroll: true })
+  }, [])
+  useLayoutEffect(() => {
+    if (leave) return
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); q.done(false) } }
     addEventListener('keydown', k, true); return () => { removeEventListener('keydown', k, true); near.focus?.({ preventScroll: true }) }
-  }, [])
-  return createPortal(<div style={{ position: 'fixed', inset: 0, zIndex: 898 }} onPointerDown={(e) => e.target === e.currentTarget && q.done(false)} onWheel={() => q.done(false)}><div ref={ref} role="alertdialog" aria-label={q.title} className={cx('float', s.near)} style={pos}><b>{q.title}</b>{q.body && <div>{q.body}</div>}<footer><Button small onClick={() => q.done(false)}>取消</Button><Button small kind={q.danger ? 'danger' : 'primary'} onClick={() => q.done(true)}>{q.ok}</Button></footer></div></div>, document.fullscreenElement ?? document.body)
+  }, [leave])
+  return createPortal(<div style={{ position: 'fixed', inset: 0, zIndex: 898, pointerEvents: leave ? 'none' : undefined }} onPointerDown={(e) => e.target === e.currentTarget && q.done(false)} onWheel={() => q.done(false)}><div ref={ref} role={leave ? undefined : 'alertdialog'} aria-label={q.title} inert={leave} data-leave={leave || undefined} className={cx('float', s.near, s.popup)} style={pos}><b>{q.title}</b>{q.body && <div>{q.body}</div>}<footer><Button small onClick={() => q.done(false)}>取消</Button><Button small kind={q.danger ? 'danger' : 'primary'} onClick={() => q.done(true)}>{q.ok}</Button></footer></div></div>, document.fullscreenElement ?? document.body)
 }
 
 // ---------- 轻提示 ----------
-interface T { id: number; text: string; bad?: boolean; action?: { label: string; onClick(): void } }
+interface T { id: number; /** 正在离开 */ out?: boolean; text: string; bad?: boolean; action?: { label: string; onClick(): void } }
 const useToasts = create<{ list: T[] }>(() => ({ list: [] }))
 let tid = 0
-export function toast(text: string, o: { bad?: boolean; action?: T['action'] } = {}) { const id = ++tid; useToasts.setState((x) => ({ list: [...x.list.slice(-2), { id, text, ...o }] })); setTimeout(() => useToasts.setState((x) => ({ list: x.list.filter((t) => t.id !== id) })), o.action ? 6000 : 2600) }
+const drop = (id: number) => { useToasts.setState((x) => ({ list: x.list.map((t) => (t.id === id ? { ...t, out: true } : t)) })); setTimeout(() => useToasts.setState((x) => ({ list: x.list.filter((t) => t.id !== id) })), 120) }
+export function toast(text: string, o: { bad?: boolean; action?: T['action'] } = {}) {
+  const id = ++tid; useToasts.getState().list.filter((t) => !t.out).slice(0, -2).forEach((t) => drop(t.id))
+  useToasts.setState((x) => ({ list: [...x.list, { id, text, ...o }] })); setTimeout(() => drop(id), o.action ? 6000 : 2600)
+}
 export const toastError = (e: unknown) => toast(e instanceof Error ? e.message : String(e), { bad: true })
-const ToastHost = () => { const l = useToasts((x) => x.list); return createPortal(<div className={s.toasts} role="status">{l.map((t) => <div key={t.id} className={cx('float', s.toast)}>{t.bad && <CircleAlert size={18} />}{t.text}{t.action && <button onClick={() => { useToasts.setState((x) => ({ list: x.list.filter((y) => y.id !== t.id) })); t.action!.onClick() }}>{t.action.label}</button>}</div>)}</div>, document.fullscreenElement ?? document.body) }
+function ToastHost() {
+  const l = useToasts((x) => x.list), box = useRef<HTMLDivElement>(null), was = useRef(new Map<Element, number>())
+  // 来一条、走一条时，其余几条滑过去让位。整叠是贴着底边排的，位置从底边量起；上一段没滑完就从眼前的位置接着滑
+  useLayoutEffect(() => {
+    const e = box.current!, next = new Map([...e.children].map((c) => [c, (c as HTMLElement).offsetTop - e.offsetHeight]))
+    if (!flatNow()) for (const [c, y] of next) { const d = (was.current.get(c) ?? y) - y; if (d) c.animate([{ translate: `0 ${d + (parseFloat(getComputedStyle(c).translate.split(' ')[1]) || 0)}px` }, { translate: '0 0' }], { duration: 470, easing: getComputedStyle(e).getPropertyValue('--spring-flat') }) }
+    was.current = next
+  }, [l])
+  return createPortal(<div ref={box} className={s.toasts} role="status">{l.map((t) => <div key={t.id} data-leave={t.out || undefined} className={cx('float', s.toast)}>{t.bad && <CircleAlert size={18} />}{t.text}{t.action && <button onClick={() => { drop(t.id); t.action!.onClick() }}>{t.action.label}</button>}</div>)}</div>, document.fullscreenElement ?? document.body)
+}
 export const Hosts = () => <><MenuHost /><ConfirmHost /><ToastHost /></>
 
 // ---------- 状态 ----------

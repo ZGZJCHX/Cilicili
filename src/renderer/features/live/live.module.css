@@ -19,8 +19,7 @@
 .tabsRow { overflow-x: auto; scrollbar-width: none; }
 .subs { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s3); }
 /* 和追番索引的风格筛选同一种外形 */
-.chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--s1); max-height: var(--h-sm); overflow: hidden; }
-.chips.all { max-height: none; }
+.fold { flex: 1; min-width: 0; } .chips { display: flex; flex-wrap: wrap; gap: var(--s1); }
 .chips button { height: var(--h-sm); padding: 0 12px; border-radius: var(--r-full); color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
 .chips button:hover { background: var(--hover); color: var(--text); }
 .chips button[aria-selected='true'] { background: var(--sel); box-shadow: var(--sel-rim); color: var(--text); }

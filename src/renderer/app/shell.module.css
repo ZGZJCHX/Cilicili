@@ -54,11 +54,11 @@
 /* logo 和标签没有底板，白封面滚到下面会看不清：垫一片四边化开的底色，页面在顶上时看不出来 */
 .lead::before { content: ''; position: absolute; z-index: -1; inset: -14px -64px -20px -40px; background: var(--bg); opacity: .84; pointer-events: none; mask: linear-gradient(90deg, transparent, #000 40px calc(100% - 64px), transparent), linear-gradient(#000 74%, transparent); mask-composite: intersect; }
 .brand { display: flex; align-items: center; min-width: 0; height: var(--cap); } .logo { flex: none; display: grid; place-items: center; height: 100%; } .htabs { margin-left: 24px; }
-.brand .htabs { --bubble: var(--sel); --bubble-rim: var(--rim-chip); --bubble-ink: var(--text); background: none; /* 留出选中块两侧细黑线的位置，不被横向滚动裁掉 */ padding: 0 2px; margin: 0 -2px 0 24px; flex: 0 1 auto; } .htabs > button { height: 36px; padding: 0 clamp(11px, var(--vw) * .03 - 22px, 17px); font-size: var(--fs-card); }
+.brand .htabs { --bubble: var(--sel); --bubble-rim: var(--rim-chip); --bubble-ink: var(--text); background: none; box-shadow: none; /* 留出选中块两侧细黑线的位置，不被横向滚动裁掉 */ padding: 0 2px; margin: 0 -2px 0 24px; flex: 0 1 auto; } .htabs > button { height: 36px; padding: 0 clamp(11px, var(--vw) * .03 - 22px, 17px); font-size: var(--fs-card); }
 .search { margin-left: auto; flex: none; width: var(--sw); }
 
 .panelclip { position: absolute; z-index: 25; left: calc(var(--side) - var(--inset)); top: 0; bottom: 0; right: 0; overflow: hidden; pointer-events: none; } .panel { --gutter-l: var(--gutter); --gutter-r: var(--gutter); --shadow: var(--shadow-lg); isolation: isolate; position: absolute; left: var(--inset); top: var(--inset); bottom: var(--inset); width: min(440px, calc(var(--vw) - var(--side) - var(--inset))); overflow: hidden; border-radius: var(--r-lg); visibility: hidden; pointer-events: auto; -webkit-app-region: no-drag; } .panelscrim { position: absolute; z-index: 24; inset: 0; -webkit-app-region: no-drag; }
-/* 面板大而厚，中间糊得更开，免得透出一块块封面 */ .panelclip .panel { --soft: 40; } :global([data-theme='dark']) .panelclip .panel { --mat-float: linear-gradient(180deg, #ffffff12, #ffffff06), #181a1d66; }
+/* 面板比菜单大，中间稍糊一点。糊到 40 就成了毛玻璃，背后是什么完全看不出来（用户 2027-01-02） */ .panelclip .panel { --soft: 13; } :global([data-theme='dark']) .panelclip .panel { --mat-float: linear-gradient(180deg, #ffffff12, #ffffff06), #181a1d33; }
 /* 播放窗口 */
 /* 底下有封面颜色，所以里面的底都用半透明薄片，次要字提亮 */
 .pwin { --surface: #ffffff0d; --surface-2: #ffffff17; --surface-3: #ffffff26; --text-2: #cfd3d9; --text-3: #c0c6cd; position: relative; isolation: isolate; height: 100%; background: var(--bg); } :global([data-theme='light']) .pwin { --surface: #0000000a; --surface-2: #0000000f; --surface-3: #0000001a; --text-2: #4a4f55; --text-3: #555a61; }

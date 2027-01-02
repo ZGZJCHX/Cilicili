@@ -1,10 +1,10 @@
 /** 常驻：记着更新状态；新版在下载、准备好或没下成时，在左下角给一个小提示，不点就一直留着 */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { X } from 'lucide-react'
 import type { UpdateState } from '@shared/ipc'
 import { IS_PLAYER, useRoute } from '@/lib/nav'
-import { Button, IconButton, confirm, cx, toastError } from '@/ui'
+import { Button, IconButton, confirm, cx, toastError, useGhost } from '@/ui'
 import s from './update.module.css'
 
 export const useUpdate = create<UpdateState>(() => ({ phase: 'idle' }))
@@ -26,6 +26,8 @@ export const UPDATE = { idle: check, checking: check, latest: check, error: chec
 
 /** 免安装版关掉提示后，同一版不再提醒；已下载好的下次启动还会提醒 */
 const SKIP = 'update-skip'
+/** 单独一个组件：离场的替身要在整个卸载时才留得下来 */
+function Card({ children }: { children: ReactNode }) { const box = useRef<HTMLDivElement>(null); useGhost(box); return <div ref={box} className={cx('float', s.card)} role="status">{children}</div> }
 function Ready() {
   const u = useUpdate(), route = useRoute(), [closed, close] = useState<string>()
   const page = u.phase === 'found' && !u.installable
@@ -33,12 +35,13 @@ function Ready() {
   // 设置页“通用”里已经有同一个按钮
   const here = route.name === 'settings' && (route.params.section ?? 'general') === 'general'
   const loading = u.phase === 'downloading', broken = u.phase === 'error' && !!u.version, key = page ? u.version : u.phase + u.version
-  if (!(u.phase === 'ready' || page || loading || broken) || here || closed === key) return null
+  const show = (u.phase === 'ready' || page || loading || broken) && !here && closed !== key
+  if (!show) return null
   const act = page ? UPDATE.page : broken ? { label: '重试', run: UPDATE.found.run } : loading ? null : UPDATE.ready, done = () => { close(key); if (page) void window.bili.store.set(SKIP, u.version).catch(() => {}) }
-  return <div className={cx('float', s.card)} role="status">
+  return <Card>
     <span className="num">{page ? `有新版 ${u.version}` : loading ? `正在下载新版 ${u.version}　${Math.floor((u.progress ?? 0) * 100)}%` : broken ? `新版 ${u.version} 没下载完` : `新版 ${u.version} 已准备好`}</span>
     {act && <Button small kind="primary" onClick={() => { if (page) done(); act.run().catch(toastError) }}>{act.label}</Button>}
     <IconButton small label="以后再说" onClick={done}><X size={16} /></IconButton>
-  </div>
+  </Card>
 }
 export default function UpdateGlobal() { return IS_PLAYER ? null : <Ready /> }

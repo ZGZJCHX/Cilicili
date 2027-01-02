@@ -45,3 +45,5 @@ export const ui = useUi.setState
 let hudT = 0
 /** 画面中央的短提示 */
 export const hud = (text: string) => { clearTimeout(hudT); ui({ hud: { text, n: Date.now() } }); hudT = window.setTimeout(() => ui({ hud: null }), 900) }
+/** 正在放 HDR、杜比视界：视频上的玻璃退回平的（画进画布颜色会变） */
+export const isHdr = (x: PlayerUi) => [125, 126, 129].includes(x.playingQn)

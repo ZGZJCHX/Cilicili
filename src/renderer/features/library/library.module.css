@@ -28,7 +28,7 @@
 .bar strong { min-width: 6.5em; font-weight: 500; font-family: var(--font-title); }
 .bar i { width: 1px; height: 18px; background: var(--line-strong); }
 .bar fieldset { display: flex; gap: var(--s2); margin: 0; padding: 0; border: 0; }
-@keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } 24% { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } 24% { opacity: 1; } } .bar[data-leave] { animation: sink var(--t-fast) var(--ease) forwards; } @keyframes sink { to { opacity: 0; transform: translate(-50%, 10px); } }
 
 .removable { position: relative; }
 .x { position: absolute; z-index: 2; top: 8px; right: 8px; display: grid; place-items: center; width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-full); background: #000b; color: #fff; opacity: 0; transition: opacity var(--t-fast); }

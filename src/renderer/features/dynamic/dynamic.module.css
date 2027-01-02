@@ -1,5 +1,5 @@
-.card { container-type: inline-size; position: relative; min-width: 0; padding: 16px 20px 8px; border-radius: var(--r-in); background: var(--surface); text-align: left; }
-.flat { padding: 0; background: none; }
+.card { container-type: inline-size; position: relative; min-width: 0; padding: 16px 20px 8px; border-radius: var(--r-in); background: var(--mat-card); box-shadow: var(--rim-dock), 0 1px 6px #00000014; text-align: left; }
+.flat { padding: 0; background: none; box-shadow: none; }
 .tag { display: block; margin-bottom: 8px; color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .head { display: flex; align-items: center; gap: 12px; margin-right: -12px; /* 三个点、叉的字形贴齐正文右边 */ }
 .face { flex: none; line-height: 0; border-radius: 50%; }
@@ -12,7 +12,6 @@
 .inReader .head { position: sticky; top: 0; z-index: 3; padding: 0 0 12px; background: var(--bg); box-shadow: 0 -2px 0 var(--bg); /* 盖住滚动时上沿漏出的一像素 */ } .inReader .head > :not(.who) { flex: none; } .inReader .content { padding-top: 4px; }
 
 .text { font-size: var(--fs-card); line-height: var(--lh-read); white-space: pre-wrap; overflow-wrap: anywhere; }
-.clamp { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .text a, .prose a, .interact a { color: var(--link); } .text a svg, .prose a svg, .mark svg { display: inline; vertical-align: -2px; margin: 0 2px; }
 .text .mark, .prose .mark, .mark { color: var(--warn); font-weight: 500; font-family: var(--font-title); }
 .expand { margin-top: 2px; color: var(--link); font-size: var(--fs-sm); line-height: var(--lh-sm); }

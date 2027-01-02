@@ -1,13 +1,12 @@
-import { cssZoom } from '@/lib/settings'
-import { memo, useEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Ellipsis, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { A, api } from '@/lib/api'
 import { ago, count, dateTime, img } from '@/lib/format'
 import { nav } from '@/lib/nav'
 import { openImages } from '@/features/viewer'
-import { Avatar, Button, IconButton, Spinner, cx, openMenu, toast, type MenuItem } from '@/ui'
+import { Avatar, Button, Fold, IconButton, Spinner, cx, openMenu, toast, type MenuItem } from '@/ui'
+import { resize, sizeOf } from '@/ui/Fold'
 import { bounce } from './bounce'
 import { Editor } from './Editor'
 import { RichText } from './RichText'
@@ -52,7 +51,7 @@ function menuFor(c: ReturnType<typeof useCtx>, r: Reply, pinned: boolean, near?:
 export const Item = memo(function Item({ r, sub, pinned = false, hl, onReply, inThread }: { r: Reply; sub?: boolean; pinned?: boolean; hl?: boolean; onReply?(r: Reply): void; inThread?: boolean }) {
   const c = useCtx()
   const local = useLocal((x) => x.vote[r.rpid_str]), gone = useLocal((x) => !!x.gone[r.rpid_str])
-  const [full, setFull] = useState(false)
+  const [full, setFull] = useState(false), [over, setOver] = useState(true) // 字数只是估的，刚好放得下时不给“展开”
   const el = useRef<HTMLDivElement>(null), more = useRef<HTMLButtonElement>(null)
   // 定位：滚到中间。上方内容这时可能还在撑高，稍后再对一次
   const done = useRef(false), [flash, setFlash] = useState(false)
@@ -81,12 +80,13 @@ export const Item = memo(function Item({ r, sub, pinned = false, hl, onReply, in
     {!sub && m.fans_detail?.medal_name && <span className={s.medal}>{m.fans_detail.medal_name}</span>}
     {pinned && <span className={s.pin}>置顶</span>}
   </span>
+  const text = <>{sub && who}<RichText content={r.content} onSeek={c.onSeek} /></>
   return <div ref={el} className={s.item} data-sub={sub || undefined} data-flash={flash || undefined} data-rpid={r.rpid_str} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); openMenu({ x: e.clientX, y: e.clientY }, menuFor(c, r, pinned, more.current ?? undefined)) }}>
     <Avatar src={m.avatar} size={sub ? 24 : 40} mid={Number(m.mid)} name={m.uname} />
     <div className={s.body}>
       {!sub && who}
-      <div className={cx(s.text, 'selectable', long && !full && s.clamp)}>{sub && who}<RichText content={r.content} onSeek={c.onSeek} /></div>
-      {long && <button type="button" className={s.fold} onClick={() => { setFull(!full); if (full) requestAnimationFrame(() => el.current?.scrollIntoView({ block: 'nearest' })) }}>{full ? '收起' : '展开全文'}</button>}
+      {long ? <Fold open={full} lines={sub ? 4 : 6} back={el} onOver={setOver} className={cx(s.text, 'selectable')}>{text}</Fold> : <div className={cx(s.text, 'selectable')}>{text}</div>}
+      {long && (over || full) && <button type="button" className={s.fold} aria-expanded={full} onClick={() => setFull(!full)}>{full ? '收起' : '展开全文'}</button>}
       {!!r.content.pictures?.length && <Pictures list={r.content.pictures} />}
       {note && <button type="button" className={s.fold} onClick={note}>查看完整笔记</button>}
       <div className={s.foot}>
@@ -113,25 +113,29 @@ export const Floor = memo(function Floor({ r, pinned, focus }: { r: Reply; pinne
   const [to, setTo] = useState<Reply | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const q = useQuery({ queryKey: subKey(c.type, c.oid, r.rpid_str, page), queryFn: () => fetchSub(c.type, c.oid, r.rpid_str, page), enabled: page > 0, placeholderData: (p) => p })
+  // 换成一页、翻页、收起：内容是整个换掉的，从换之前的高度长过去。内容变短、开头已经滚出上边时把它带回来
+  const top = useRef<HTMLDivElement>(null), from = useRef<ReturnType<typeof sizeOf>>(null)
+  const go = (n: number) => { from.current?.stop(); from.current = list.current && sizeOf(list.current); setPage(n) }
+  useLayoutEffect(() => {
+    if (!from.current || !list.current || (page > 0 && (!q.data || q.isPlaceholderData))) return
+    resize(list.current, from.current, page ? list.current : top.current); from.current = null
+  }, [page, q.data, q.isPlaceholderData])
+  // 没加载成、或整层卸掉：记着的位置作废
+  const drop = () => { from.current?.stop(); from.current = null }
+  useEffect(() => { if (q.error) drop() }, [q.error]); useEffect(() => drop, [])
   if (gone) return null
   const preview = r.replies ?? []
   const shown = page && q.data ? (q.data.replies ?? []) : preview
   const extra = (added ?? []).filter((a) => !shown.some((x) => x.rpid_str === a.rpid_str))
   const total = Math.max(q.data?.page.count ?? r.rcount, preview.length) + (added?.length ?? 0) - goneCount
   const pages = Math.ceil((q.data?.page.count ?? r.rcount) / SUB_SIZE)
-  // 翻页、收起后内容变短：开头已经滚出上边时把它带回来，否则不动
-  const top = useRef<HTMLDivElement>(null)
-  const go = (n: number) => {
-    const el = n ? list.current : top.current, above = !!el && el.getBoundingClientRect().top < (document.querySelector('[data-topbar]') ? 175 : 100) * cssZoom() // 主窗口的内容会从顶栏下面穿过
-    flushSync(() => setPage(n)); if (above) el!.scrollIntoView({ block: 'start' })
-  }
   return <div ref={top} className={s.floor}>
     <Item r={r} pinned={pinned} hl={focus?.rpid === r.rpid_str} onReply={setTo} />
     {(shown.length + extra.length > 0 || total > 0) && <div ref={list} className={s.subs} data-busy={(page > 0 && q.isPlaceholderData) || undefined}>
       {[...shown, ...extra].map((x) => <Item key={x.rpid_str} r={x} sub hl={focus?.rpid === x.rpid_str} onReply={setTo} />)}
       {page > 0 && !q.data && q.isFetching ? <div className={s.subbar}><Spinner size={16} />正在加载回复</div> : null}
       {page > 0 && q.error ? <div className={s.subbar}>回复没能加载<Button small onClick={() => q.refetch()}>重试</Button></div> : null}
-      {page === 0 ? total > preview.length + (added?.length ?? 0) - goneCount && <div className={s.subbar}><button type="button" className={s.fold} onClick={() => setPage(1)}>查看全部 {count(total)} 条回复</button></div>
+      {page === 0 ? total > preview.length + (added?.length ?? 0) - goneCount && <div className={s.subbar}><button type="button" className={s.fold} onClick={() => go(1)}>查看全部 {count(total)} 条回复</button></div>
         : q.data && <div className={s.subbar}>
           <span className="num">共 {count(total)} 条</span>
           {pages > 1 && <>
@@ -142,9 +146,9 @@ export const Floor = memo(function Floor({ r, pinned, focus }: { r: Reply; pinne
           <button type="button" className={s.fold} onClick={() => go(0)}>收起</button>
         </div>}
     </div>}
-    {to && <div className={s.reply}>
+    <Fold open={!!to}>{to && <div className={s.reply}>
       <Editor key={to.rpid_str} autoFocus draftKey={`reply:${to.rpid_str}`} placeholder={`回复 @${to.member.uname}`} onCancel={() => setTo(null)}
         onSend={async (d) => { await send(c, d, r, to); setTo(null) }} />
-    </div>}
+    </div>}</Fold>
   </div>
 })

@@ -1,6 +1,7 @@
 /* 看图压在图片上，固定用黑白，不跟主题 */
 .viewer { position: fixed; inset: 0; z-index: 850; display: flex; flex-direction: column; background: #0b090af5; color: #fff; outline: 0; -webkit-app-region: no-drag; animation: fade var(--t-fast); }
 @keyframes fade { from { opacity: 0; } }
+.viewer[data-leave] { pointer-events: none; animation: gone var(--t-fast) forwards; } @keyframes gone { to { opacity: 0; } }
 .viewer::before { content: ''; height: 40px; flex: none; -webkit-app-region: drag; }
 .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: default; }
 .stage > img { position: absolute; left: 50%; top: 50%; max-width: none; transform: translate(-50%, -50%); cursor: grab; opacity: 0; }

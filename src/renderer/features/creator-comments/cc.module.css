@@ -60,7 +60,6 @@
 .done { color: var(--text-3); font-size: var(--fs-xs); }
 .quote { margin: 6px 0 0; padding-left: 12px; border-left: 2px solid var(--line-strong); color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .text { max-width: 760px; margin-top: 6px; line-height: var(--lh-md); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-.text[data-fold] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 .fold { margin-top: 4px; color: var(--link); font-size: var(--fs-sm); }
 .pics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .picimg { width: 88px; height: 88px; border-radius: var(--r-md); }

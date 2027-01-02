@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowDown, Smile } from 'lucide-react'
-import { Button, IconButton, Spinner, Tabs, cx, openMenu, toast, toastError } from '@/ui'
+import { Button, Fold, IconButton, POPUP_OUT, Spinner, Tabs, cx, openMenu, popup, toast, toastError, usePresence } from '@/ui'
 import { nav } from '@/lib/nav'
 import { img } from '@/lib/format'
 import { every } from '@/lib/idle'
@@ -55,7 +55,7 @@ function Pinned({ list }: { list: ScEvent[] }) {
   const shown = live.find((x) => x.id === open)
   return <div className={s.pinned}>
     <div className={s.chips}>{live.map((x) => <button key={x.id} type="button" style={{ '--c': x.color } as CSSProperties} aria-expanded={open === x.id} onClick={() => setOpen(open === x.id ? null : x.id)}><img src={img(x.face, 20, 20)} alt="" /><span className="num">¥{x.price}</span></button>)}</div>
-    {shown && <ScCard sc={shown} />}
+    <Fold open={!!shown}>{shown && <div className={s.pin}><ScCard sc={shown} /></div>}</Fold>
   </div>
 }
 
@@ -129,7 +129,7 @@ function Composer({ roomId, me, placeholder, enteredAt, onSent }: { roomId: numb
   const [busy, setBusy] = useState(false)
   const [packs, setPacks] = useState<EmotePack[] | null>(null)
   const [pack, setPack] = useState(0)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false), [show, leave] = usePresence(open, POPUP_OUT)
   const last = useRef(0)
   const send = async (msg: string, emote = false) => {
     if (!msg.trim() || busy) return
@@ -146,7 +146,7 @@ function Composer({ roomId, me, placeholder, enteredAt, onSent }: { roomId: numb
   if (!me) return <div className={s.composer}><Button onClick={() => window.dispatchEvent(new Event('app:login'))}>登录后发弹幕</Button></div>
   const cur = packs?.[pack]
   return <div className={s.composer} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}>
-    {open && <div className={cx('float', s.emotes)}>
+    {show && <div className={cx('float', popup, s.emotes)} data-leave={leave || undefined} inert={leave}>
       {!cur ? <Spinner /> : <>
         <div className={s.emoteGrid}>{cur.emoticons.map((x: Emoticon) => <button key={x.emoticon_unique} type="button" disabled={!x.perm || busy} title={x.perm ? x.emoji : `${x.emoji}（${x.unlock_show_text || '未解锁'}）`} onClick={() => (cur.pkg_type === 3 ? setText((t) => (t + x.emoji).slice(0, 40)) : send(x.emoticon_unique, true))}><img src={img(x.url)} alt={x.emoji} loading="lazy" /></button>)}</div>
         {packs!.length > 1 && <div className={s.packs}>{packs!.map((p, i) => <button key={p.pkg_id} type="button" aria-label={p.pkg_name} title={p.pkg_name} aria-selected={i === pack} onClick={() => setPack(i)}><img src={img(p.current_cover, 24, 24)} alt="" /></button>)}</div>}

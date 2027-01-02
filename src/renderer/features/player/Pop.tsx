@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { create } from 'zustand'
-import { cx, Slider } from '@/ui'
+import { cx, Slider, usePresence } from '@/ui'
+import { Pane } from '@/ui/videoGlass'
+import { isHdr, useUi } from './state'
 import { useState } from 'react'
 import s from './player.module.css'
 /** 同一时间只开一个；开着时控制条不自动隐藏 */
@@ -8,7 +10,7 @@ export const usePop = create<{ id: string }>(() => ({ id: '' }))
 export const closePop = () => usePop.setState({ id: '' })
 /** 播放器里的弹出面板。画在播放器内部，全屏时一样可见。悬停或点击打开 */
 export function Pop({ id, trigger, label, children, className, bare }: { id: string; trigger: ReactNode; label: string; children: ReactNode; className?: string; bare?: boolean }) {
-  const on = usePop((x) => x.id === id), t = useRef(0), opened = useRef(0), box = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null)
+  const on = usePop((x) => x.id === id), [here, leave] = usePresence(on, 160), flat = useUi(isHdr), t = useRef(0), opened = useRef(0), box = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null)
   const show = () => { clearTimeout(t.current); t.current = window.setTimeout(() => { if (usePop.getState().id !== id) opened.current = performance.now(); usePop.setState({ id }) }, usePop.getState().id ? 0 : 90) }
   // 面板里正在输入时，鼠标移开也不收
   const hide = () => { clearTimeout(t.current); t.current = window.setTimeout(() => { if (usePop.getState().id === id && !box.current?.contains(document.activeElement?.closest('input:not([type=range]),textarea') ?? null)) closePop() }, 220) }
@@ -26,7 +28,7 @@ export function Pop({ id, trigger, label, children, className, bare }: { id: str
   }, [on])
   return <div ref={wrap} className={s.pop} onPointerEnter={(e) => e.pointerType === 'mouse' && show()} onPointerLeave={hide}>
     <button type="button" aria-label={label} aria-expanded={on} className={cx(s.cb, className)} onClick={() => { clearTimeout(t.current); if (on && performance.now() - opened.current < 500) return; usePop.setState({ id: on ? '' : id }) }}>{trigger}</button>
-    {on && <div ref={box} className={cx(s.panel, bare && s.bare)}>{children}</div>}
+    {here && <div ref={box} className={cx('vglass', s.panel, bare && s.bare)} data-leave={leave || undefined} inert={leave}><Pane menu flat={flat} /><div className={s.scroll}>{children}</div></div>}
   </div>
 }
 /** 拖动时先在本地跟手，设置稍后落盘 */

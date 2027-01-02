@@ -13,7 +13,7 @@
 .live { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 0 8px; border-radius: var(--r-full); background: var(--surface-3); color: var(--text); font-size: var(--fs-xs); line-height: var(--lh-md); }
 .official { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-2); }
 .official svg { flex: none; color: var(--warn); } .official[data-org] svg { color: var(--link); }
-.sign { margin-top: 2px; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-2); overflow-wrap: anywhere; } .sign:not(:global(.clamp1)) { white-space: pre-line; }
+.sign { margin-top: 2px; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-2); overflow-wrap: anywhere; white-space: pre-line; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); padding-top: var(--s3); }
 .stats { display: flex; flex-wrap: wrap; gap: var(--s5); color: var(--text-3); font-size: var(--fs-sm); }
 .stats b { margin-right: 6px; color: var(--text); font-size: var(--fs-lg); font-weight: 500; font-family: var(--font-title); }

@@ -19,7 +19,7 @@ interface PlayerState {
   target: PlayTarget | null
   playing: boolean; time: number; duration: number
   /** wide = 网页宽屏；web = 占满窗口；full = 全屏 */
-  layout: 'normal' | 'wide' | 'web' | 'full'
+  layout: 'normal' | 'wide' | 'full'
 }
 /** time 约每 250ms 更新一次，别在大组件里整体订阅 */
 export const usePlayer = create<PlayerState>(() => ({ target: null, playing: false, time: 0, duration: 0, layout: 'normal' }))

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { BellOff, Copy, EllipsisVertical, MessageSquare, ThumbsUp, Trash2 } from 'lucide-react'
 import { A, api } from '@/lib/api'
@@ -6,7 +6,7 @@ import { ago, count, dateTime } from '@/lib/format'
 import { nav } from '@/lib/nav'
 import { openLink } from '@/lib/link'
 import { useMe } from '@/lib/me'
-import { Avatar, Button, Dialog, Empty, ErrorState, IconButton, Img, LoadMore, Skeleton, confirm, openMenu, toast, type MenuItem } from '@/ui'
+import { Avatar, Button, Dialog, Empty, ErrorState, Fold, IconButton, Img, LoadMore, Skeleton, confirm, openMenu, toast, type MenuItem } from '@/ui'
 import { Editor } from '@/features/comments/Editor'
 import { openImages } from '@/features/viewer'
 import { noticeTokens } from './content'
@@ -28,9 +28,8 @@ const context = (items: MenuItem[]) => (e: React.MouseEvent) => { if (String(get
 
 /** 长评论先收到 8 行，免得一条占满整屏 */
 function Long({ children }: { children: ReactNode }) {
-  const el = useRef<HTMLParagraphElement>(null), [long, setLong] = useState(false), [all, setAll] = useState(false)
-  useLayoutEffect(() => { const e = el.current!; if (!all) setLong(e.scrollHeight > e.clientHeight + 4) })
-  return <><p ref={el} className={s.text + ' selectable'} data-all={all || undefined}>{children}</p>{long && <button type="button" className={s.expand} aria-expanded={all} onClick={() => setAll(!all)}>{all ? '收起' : '展开全文'}</button>}</>
+  const [long, setLong] = useState(false), [all, setAll] = useState(false)
+  return <><Fold open={all} lines={8} onOver={setLong} className={s.text + ' selectable'}>{children}</Fold>{long && <button type="button" className={s.expand} aria-expanded={all} onClick={() => setAll(!all)}>{all ? '收起' : '展开全文'}</button>}</>
 }
 function Notice({ r, kind, fresh, many }: { r: Row; kind: 'reply' | 'at'; fresh: boolean; many: boolean }) {
   const i = r.item, [open, setOpen] = useState(false)
@@ -58,7 +57,7 @@ function Notice({ r, kind, fresh, many }: { r: Row; kind: 'reply' | 'at'; fresh:
         {r.rest > 0 && <button type="button" onClick={go}>还有 {r.rest} 条没能列出，去评论区看</button>}
         <More items={items} />
       </footer>
-      {open && <div className={s.editor}><Editor autoFocus placeholder={`回复 @${r.user.nickname}`} onCancel={() => setOpen(false)} onSend={async (d) => { await replyComment(r, d); setOpen(false); toast('已回复') }} /></div>}
+      <Fold open={open}><div className={s.editor}><Editor autoFocus placeholder={`回复 @${r.user.nickname}`} onCancel={() => setOpen(false)} onSend={async (d) => { await replyComment(r, d); setOpen(false); toast('已回复') }} /></div></Fold>
     </div>
     <Cover src={i.image} title={title} onClick={go} />
   </article>

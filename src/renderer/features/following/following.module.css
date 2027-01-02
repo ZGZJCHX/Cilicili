@@ -1,5 +1,5 @@
 .fresh { position: sticky; top: 0; z-index: 20; height: 0; display: flex; justify-content: center; } .fresh button { --fill: var(--mat-clear); --fill-rim: var(--clear-shadow); animation: in var(--t-mid) var(--ease); }
-@keyframes in { from { opacity: 0; transform: translateY(-10px); } 24% { opacity: 1; } }
+@keyframes in { from { opacity: 0; transform: translateY(-10px); } 24% { opacity: 1; } } .fresh > [data-leave] { position: absolute; } .fresh > [data-leave] button { animation: out var(--t-fast) var(--ease) forwards; } @keyframes out { to { opacity: 0; transform: translateY(-10px); } }
 .further { display: flex; justify-content: center; padding: var(--s5) 0; }
 .tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s4); }
 .section + .section { margin-top: var(--s6); } .section h2 { margin-bottom: var(--s3); font-size: var(--fs-lead); line-height: var(--lh-lead); }
@@ -14,8 +14,8 @@
 .masonry { display: flex; gap: 16px; align-items: flex-start; min-width: 0; } .col { flex: 1 1 0; min-width: 0; max-width: 680px; display: flex; flex-direction: column; gap: 16px; }
 .dyn { position: relative; content-visibility: auto; border-radius: var(--r-in); }
 /* 选中的卡：整张换成无色玻璃，不画左侧色条（圆角上会弯） */
-.dyn[data-sel] > article { background: var(--sel), var(--surface); box-shadow: var(--sel-rim); /* 底变亮，小字跟着提亮 */ --text-2: color-mix(in srgb, var(--text) 85%, transparent); --text-3: color-mix(in srgb, var(--text) 75%, transparent); }
-.dynsk { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; border-radius: var(--r-in); background: var(--surface); } .dynsk > div:first-child { display: flex; gap: 12px; align-items: center; animation: none; background: none; } .dynsk > div:first-child > div:last-child { display: grid; gap: 8px; }
+.dyn[data-sel] > article { background: var(--sel), var(--mat-card); box-shadow: var(--sel-rim); /* 底变亮，小字跟着提亮 */ --text-2: color-mix(in srgb, var(--text) 85%, transparent); --text-3: color-mix(in srgb, var(--text) 75%, transparent); }
+.dynsk { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; border-radius: var(--r-in); background: var(--mat-card); box-shadow: var(--rim-dock), 0 1px 6px #00000014; } .dynsk > div:first-child { display: flex; gap: 12px; align-items: center; animation: none; background: none; } .dynsk > div:first-child > div:last-child { display: grid; gap: 8px; }
 
 .up { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3) 20px; padding: var(--s2) 0 var(--s4); } .upinfo { flex: 1 1 300px; min-width: 0; } .upinfo h1 { font-size: var(--fs-xl); font-weight: 500; font-family: var(--font-title); line-height: var(--lh-xl); }
 .upinfo p { margin-top: 4px; max-width: 760px; color: var(--text-3); } .upinfo b { color: var(--text); font-weight: 500; font-family: var(--font-title); } .upinfo b + b, .upinfo b:nth-of-type(2) { margin-left: 16px; } .upinfo p span { margin-left: 16px; }

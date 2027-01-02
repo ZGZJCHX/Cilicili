@@ -37,4 +37,4 @@
 .ghost { margin: 12px; border-radius: var(--r-xs); background: var(--skeleton); }
 .note { padding: 4px 12px 8px; color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .off { padding: 6px 4px 2px; text-align: right; }
-.direct svg { color: var(--accent-text); }
+.direct svg { color: var(--link); }

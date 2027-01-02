@@ -99,7 +99,7 @@ export function App() {
     <Hosts />
   </div>
 }
-/** 独立播放窗口：只有标题行和播放页。html[data-player-fill] 时标题行收起（网页全屏、全屏） */
+/** 独立播放窗口：只有标题行和播放页。html[data-player-fill] 时标题行收起（全屏） */
 export function PlayerApp() {
   useApp()
   const { stack, index } = useNav(), route = stack[index].route, [ready, set] = useState(false), vod = usePlayer((x) => x.target?.title), live = useWindowTitle(), inRoom = route.name === 'room', title = inRoom ? live.title : vod

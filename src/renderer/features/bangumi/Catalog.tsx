@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react'
 import { A, api } from '@/lib/api'
 import { nav } from '@/lib/nav'
-import { Button, Empty, ErrorState, Img, LoadMore, Select, Skeleton, Tabs, cx, hang } from '@/ui'
+import { Button, Empty, ErrorState, Fold, Img, LoadMore, Select, Skeleton, Tabs, cx, hang } from '@/ui'
 import type { Condition, IndexItem } from './data'
 import s from './bangumi.module.css'
 
@@ -20,8 +20,7 @@ export function Catalog() {
   const [over, setOver] = useState(false)
   const chips = useCallback((el: HTMLDivElement | null) => {
     if (!el) return
-    const check = () => { if (!el.dataset.open) setOver(el.scrollHeight > el.clientHeight + 4) }
-    const ro = new ResizeObserver(check)
+    const ro = new ResizeObserver(() => { if (el.clientHeight) setOver(el.clientHeight > 32) })
     ro.observe(el)
     return () => ro.disconnect()
   }, [type])
@@ -49,8 +48,8 @@ export function Catalog() {
       {q.data && <span className={cx(s.total, 'num')}>{q.data.pages[0].total} 部</span>}</div>
     {cond.data && <div className={s.filters}>
       {style && <div className={s.styles}>
-        <div ref={chips} data-picks="" className={s.chips} data-open={open || undefined}>{style.values.map((v) => <button key={v.keyword} aria-pressed={(pick.filters[style.field] ?? '-1') === v.keyword} onClick={() => set({ filters: { ...pick.filters, [style.field]: v.keyword } })}>{v.keyword === '-1' ? '全部风格' : v.name}</button>)}</div>
-        {(over || open) && <Button small kind="ghost" onClick={() => setOpen(!open)}>{open ? '收起' : '更多'}</Button>}
+        <Fold key={type} open={open} peek="28px" className={s.fold}><div ref={chips} data-picks="" className={s.chips}>{style.values.map((v) => <button key={v.keyword} aria-pressed={(pick.filters[style.field] ?? '-1') === v.keyword} onClick={() => set({ filters: { ...pick.filters, [style.field]: v.keyword } })}>{v.keyword === '-1' ? '全部风格' : v.name}</button>)}</div></Fold>
+        {(over || open) && <Button small kind="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '收起' : '更多'}</Button>}
       </div>}
       <div className={s.selects}>
         {rest.map((f) => <Select key={f.field} label={f.name} value={pick.filters[f.field] ?? '-1'} options={f.values.map((v) => ({ value: v.keyword, label: v.name }))} onChange={(v) => set({ filters: { ...pick.filters, [f.field]: v } })} />)}

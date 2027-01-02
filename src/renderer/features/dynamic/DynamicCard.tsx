@@ -1,12 +1,12 @@
 import { cssZoom } from '@/lib/settings'
-import { memo, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useContext, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, EllipsisVertical, EyeOff, Link2, Lock, Maximize2, MessageCircle, Forward, Pin, PinOff, ThumbsUp, Trash2, TriangleAlert, User, UserMinus, Users, X } from 'lucide-react'
 import { A, api } from '@/lib/api'
 import { count, dateTime } from '@/lib/format'
 import { nav, useNav } from '@/lib/nav'
 import { useMe } from '@/lib/me'
-import { Avatar, IconButton, Img, Skeleton, confirm, cx, openMenu, toast, useScroller, type MenuItem } from '@/ui'
+import { Avatar, Fold, IconButton, Img, Skeleton, confirm, cx, openMenu, toast, useScroller, type MenuItem } from '@/ui'
 import { openComposer } from '@/features/composer'
 import { Comments } from '@/features/comments/Comments'
 import { Additional, Major, lockTag, when } from './Major'
@@ -27,19 +27,10 @@ export const useOpus = (id: string, on: boolean) => useQuery({ queryKey: ['opus'
 
 /** 超过 6 行折叠 */
 function Clamp({ children, off, onMore }: { children: React.ReactNode; off?: boolean; onMore?(): void }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [over, setOver] = useState(false), [open, setOpen] = useState(false)
-  const clamped = !off && !open
-  useEffect(() => {
-    const e = ref.current
-    if (!e || !clamped) return
-    const ro = new ResizeObserver(() => { if (e.clientHeight) setOver(e.scrollHeight - e.clientHeight > 2) })
-    ro.observe(e)
-    return () => ro.disconnect()
-  }, [clamped, children])
+  const [over, setOver] = useState(false), [open, setOpen] = useState(false), text = cx(s.text, 'selectable')
   return <>
-    <div ref={ref} className={cx(s.text, 'selectable', clamped && s.clamp)}>{children}</div>
-    {(onMore || (!off && over)) && <button type="button" className={s.expand} onClick={(e) => { e.stopPropagation(); if (onMore && !over) onMore(); else setOpen(!open) }}>{open ? '收起' : over ? '展开' : '查看全文'}</button>}
+    {off ? <div className={text}>{children}</div> : <Fold open={open} lines={6} onOver={setOver} className={text}>{children}</Fold>}
+    {(onMore || (!off && over)) && <button type="button" className={s.expand} aria-expanded={over ? open : undefined} onClick={(e) => { e.stopPropagation(); if (onMore && !over) onMore(); else setOpen(!open) }}>{open ? '收起' : over ? '展开' : '查看全文'}</button>}
   </>
 }
 
@@ -114,7 +105,7 @@ interface CardProps { raw: any; /** 详情页展开全文 */ full?: boolean; onR
 function Card({ raw, full, onRemoved, reader, children }: CardProps) {
   const item = raw, id: string = item?.id_str ?? ''
   const me = useMe()
-  const beside = useContext(OpenCtx), scroller = useScroller()
+  const foot = useRef<HTMLElement>(null), beside = useContext(OpenCtx), scroller = useScroller()
   const open: Open = (it, c) => (beside ? beside(it, id, c) : openDetail(it))
   const override = useDyn((x) => x.likes[id])
   const removed = useDyn((x) => !!x.removed[id])
@@ -183,16 +174,16 @@ function Card({ raw, full, onRemoved, reader, children }: CardProps) {
       {item.type === 'DYNAMIC_TYPE_FORWARD' && <Origin item={item.orig} full={full} onOpen={open} />}
       {interact && !full && <div className={cx(s.interact, 'clamp1')}><RichText nodes={interact.desc?.rich_text_nodes} fallback={interact.desc?.text} /></div>}
     </div>
-    <footer className={s.foot}>
+    <footer ref={foot} className={s.foot}>
       <button type="button" disabled={stat.forward?.forbidden} onClick={forward} aria-label="转发"><Forward size={16} /><span className="num">{stat.forward?.count ? count(stat.forward.count) : '转发'}</span></button>
       <button type="button" disabled={stat.comment?.forbidden || !oid} aria-label="评论" aria-expanded={full || beside ? undefined : comments} data-on={(!beside && comments) || undefined}
         onClick={(e) => (full ? toComments(e) : beside ? open(item, true) : setComments(!comments))}><MessageCircle size={16} /><span className="num">{stat.comment?.count ? count(stat.comment.count) : '评论'}</span></button>
       <button type="button" disabled={stat.like?.forbidden} data-liked={like.on || undefined} data-pop={(override?.on) || undefined} aria-pressed={like.on} aria-label="点赞" onClick={() => void toggleLike(id, like)}><ThumbsUp size={16} fill={like.on ? 'currentColor' : 'none'} /><span className="num">{like.count ? count(like.count) : '点赞'}</span></button>
     </footer>
-    {!full && !beside && comments && oid && <div className={s.comments}>
+    {!full && !beside && oid && <Fold open={comments} back={foot}><div className={s.comments}>
       <div className={s.commentBox}><Comments oid={oid} type={type} upMid={pgc ? undefined : a.mid} /></div>
       <div className={s.commentFoot}><button type="button" onClick={() => openDetail(item)}>在详情页查看</button><button type="button" onClick={() => setComments(false)}>收起评论</button></div>
-    </div>}
+    </div></Fold>}
     {children}
     <ShownDialog open={picking} onClose={() => setPicking(false)} />
   </article>

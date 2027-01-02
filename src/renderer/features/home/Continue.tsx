@@ -1,11 +1,11 @@
 /** 顶部一条“接着看”：最近没看完的视频 */
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronUp, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { A, api } from '@/lib/api'
 import { duration } from '@/lib/format'
 import { nav } from '@/lib/nav'
-import { Img, Skeleton, toast, cx, hang } from '@/ui'
+import { Chev, Fold, Img, Skeleton, toast, cx, hang } from '@/ui'
 import s from './home.module.css'
 
 interface Row { id: string; at: number; title: string; sub: string; cover: string; progress: number; duration: number; open(): void }
@@ -54,10 +54,11 @@ export function ContinueStrip({ cols, aside }: { cols: number; aside?: ReactNode
   }
   return <section aria-label="接着看">
     <div className={s.head}>
-      <button type="button" className={s.fold} aria-expanded={!collapsed} disabled={!st} onClick={() => save({ ...st!, collapsed: !collapsed })}>接着看{collapsed && !!rows.length && <span className="num">{rows.length}</span>}{collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>
+      <button type="button" className={s.fold} aria-expanded={!collapsed} disabled={!st} onClick={() => save({ ...st!, collapsed: !collapsed })}>接着看{collapsed && !!rows.length && <span className="num">{rows.length}</span>}<Chev /></button>
       {aside}
     </div>
-    {!collapsed && <div className={s.strip} style={grid}>
+    {/* 读到上次存的状态之前先按展开占位，读到后直接摆好，不播 */}
+    <Fold key={String(!!st)} open={!collapsed}><div className={s.strip} style={grid}>
       {pending ? Array.from({ length: Math.min(6, cols) }, (_, i) => <div key={i} className={s.go}><span className={s.thumb}><Skeleton h="100%" style={{ borderRadius: 'var(--r-md)' }} /></span><span className={s.text}><Skeleton w="90%" /><Skeleton w="50%" style={{ marginTop: 8 }} /></span></div>)
         : rows.map((r) => <div key={r.id} className={s.item} data-plate="row">
           <button type="button" className={s.go} data-lift title={r.title} onClick={r.open}>
@@ -66,6 +67,6 @@ export function ContinueStrip({ cols, aside }: { cols: number; aside?: ReactNode
           </button>
           <button type="button" className={s.x} aria-label={'从接着看移除 ' + r.title} title="移除" onClick={() => remove(r)}><X size={16} /></button>
         </div>)}
-    </div>}
+    </div></Fold>
   </section>
 }

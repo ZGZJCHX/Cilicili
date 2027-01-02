@@ -1,7 +1,7 @@
 .editor { position: relative; min-width: 0; scroll-margin: 16px; }
 .field { position: relative; border-radius: var(--r-in); background: var(--hover); border: 1px solid transparent; transition: border-color var(--t-fast), background var(--t-fast); }
 .field:focus-within { border-color: var(--text-3); }
-.field textarea { display: block; width: 100%; min-height: calc(var(--h-lg) - 2px); max-height: 260px; padding: 8px 16px; resize: none; field-sizing: content; background: none; border: 0; outline: 0; color: var(--text); line-height: var(--lh-md); user-select: text; }
+.field textarea { display: block; width: 100%; min-height: calc(var(--h-lg) - 2px); max-height: 260px; padding: 8px 16px; resize: none; field-sizing: content; background: none; border: 0; outline: 0; color: var(--text); line-height: var(--lh-md); user-select: text; transition: min-height var(--t-fold) var(--spring-flat); }
 .field textarea::placeholder { color: var(--text-3); }
 .editor[data-open] textarea { min-height: 60px; }
 .bar { display: flex; align-items: center; gap: 4px; padding-top: 8px; margin-left: -8px; /* 图标字形对齐输入框左边 */ container-type: inline-size; }
@@ -14,8 +14,7 @@
 .pic img { width: 100%; height: 100%; object-fit: cover; }
 .pic span { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); }
 .pic button { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #000b; color: #fff; }
-.pop { position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); border-radius: var(--r-lg); transform-origin: 16px 0; animation: grow var(--t-spring) var(--spring); }
-@keyframes grow { from { opacity: 0; scale: .96; } 20% { opacity: 1; } }
+.pop { position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); border-radius: var(--r-lg); transform-origin: 16px 0; }
 .pop[data-up] { top: auto; bottom: calc(100% + 6px); transform-origin: 16px 100%; }
 .note { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 8px 16px; color: var(--text-3); font-size: var(--fs-sm); }
 .emotes { width: min(440px, 100%); }

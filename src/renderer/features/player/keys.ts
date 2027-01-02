@@ -23,7 +23,7 @@ export function bindKeys() {
     // 用键盘选中了播放器外面的按钮：空格、方向键归它
     if (el && el !== document.body && !host.contains(el) && el.matches('button:focus-visible,a:focus-visible,[role=tab]:focus-visible') && /^( |Arrow)/.test(e.key)) return
     const run: Record<string, () => void> = {
-      ' ': toggle, k: toggle, f: () => toggleLayout('full'), w: () => toggleLayout('wide'), t: () => toggleLayout('web'), d: toggleDanmaku, m: () => setMuted(!video.muted, true), n: () => void go('next'),
+      ' ': toggle, k: toggle, f: () => toggleLayout('full'), w: () => toggleLayout('wide'), d: toggleDanmaku, m: () => setMuted(!video.muted, true), n: () => void go('next'),
       '[': () => stepRate(-1), ']': () => stepRate(1),
       ArrowLeft: () => jump(-5), ArrowUp: () => setVolume(video.volume + 0.05, true), ArrowDown: () => setVolume(video.volume - 0.05, true),
       ',': () => { video.pause(); seek(video.currentTime - frame()) }, '.': () => { video.pause(); seek(video.currentTime + frame()) },

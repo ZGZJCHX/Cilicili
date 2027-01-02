@@ -15,7 +15,8 @@ import { closePop, Pop, usePop } from './Pop'
 import { Controls, DmSwitch } from './Controls'
 import { DmInput } from './DmInput'
 import { DanmakuPanel } from './Panels'
-import { ui, useUi } from './state'
+import { isHdr, ui, useUi } from './state'
+import { Pane } from '@/ui/videoGlass'
 import s from './player.module.css'
 
 function Subtitles() {
@@ -34,8 +35,8 @@ function Subtitles() {
   return text ? <div className={s.sub}><span style={{ fontSize: `calc(clamp(15px, 2.7cqw, 44px) * ${st.scale})`, background: `rgb(0 0 0 / ${st.background})` }}>{text}</span></div> : null
 }
 function Skip() {
-  const skips = useUi((x) => x.skips), hit = usePlayer((x) => skips.find((k) => x.time >= k.from && x.time < Math.min(k.to - 2, k.from + 12)))
-  return hit ? <Button className={s.skip} onClick={() => seek(hit.to)}>{hit.text}</Button> : null
+  const flat = useUi(isHdr), skips = useUi((x) => x.skips), hit = usePlayer((x) => skips.find((k) => x.time >= k.from && x.time < Math.min(k.to - 2, k.from + 12)))
+  return hit ? <Button className={cx('vglass', s.skip)} onClick={() => seek(hit.to)}><Pane flat={flat} />{hit.text}</Button> : null
 }
 /** 点开先铺封面，首帧到了 120ms 淡出；大图没到时先用列表里已经下好的那张（尺寸和 VideoCard 一致）；淡完就拿掉，不留一层在视频上面 */
 function Cover() {
@@ -55,12 +56,12 @@ function Center() {
   return !playing && !auto && !video.played.length ? <button type="button" aria-label="播放" className={s.bigplay} onClick={toggle}><Play size={34} fill="currentColor" /></button> : null
 }
 function Notices() {
-  const resumed = useUi((x) => (x.loading ? 0 : x.resumed)), preview = useUi((x) => x.preview), hud = useUi((x) => x.hud), boost = useUi((x) => x.boost)
+  const flat = useUi(isHdr), resumed = useUi((x) => (x.loading ? 0 : x.resumed)), preview = useUi((x) => x.preview), hud = useUi((x) => x.hud), boost = useUi((x) => x.boost)
   useEffect(() => { if (!resumed) return; const t = setTimeout(() => ui({ resumed: 0 }), 8000); return () => clearTimeout(t) }, [resumed])
   return <>
-    {!!resumed && <div className={s.resume}><span>已从 <b className="num">{fmt(resumed)}</b> 继续</span><button type="button" onClick={() => { seek(0); ui({ resumed: 0 }) }}>从头看</button><button type="button" aria-label="关闭提示" onClick={() => ui({ resumed: 0 })}><X size={16} /></button></div>}
+    {!!resumed && <div className={cx('vglass', s.resume)}><Pane flat={flat} /><span>已从 <b className="num">{fmt(resumed)}</b> 继续</span><button type="button" onClick={() => { seek(0); ui({ resumed: 0 }) }}>从头看</button><button type="button" aria-label="关闭提示" onClick={() => ui({ resumed: 0 })}><X size={16} /></button></div>}
     {preview && <div className={s.trial}>{preview}</div>}
-    {boost ? <div className={s.hud}>3 倍速播放中</div> : hud && <div className={s.hud}>{hud.text}</div>}
+    {(boost || hud) && <div className={cx('vglass', s.hud)}><Pane flat={flat} />{boost ? '3 倍速播放中' : hud!.text}</div>}
   </>
 }
 function DmBar() {
@@ -70,7 +71,7 @@ function DmBar() {
 
 function Stage() {
   const layout = usePlayer((x) => x.layout), title = usePlayer((x) => x.target?.title), has = usePlayer((x) => !!x.target), playing = usePlayer((x) => x.playing)
-  const big = layout === 'web' || layout === 'full', pop = usePop((x) => !!x.id), blank = useUi((x) => x.loading || x.stale || !!x.error), fit = useUi((x) => x.fit)
+  const big = layout === 'full', pop = usePop((x) => !!x.id), blank = useUi((x) => x.loading || x.stale || !!x.error), fit = useUi((x) => x.fit), hdr = useUi(isHdr)
   const pic = useRef<HTMLDivElement>(null), dm = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(false), idle = useRef(0), click = useRef(0), right = useRef({ t: 0, long: false }), held = useRef(false)
   const wake = (ms = 3000) => { setNear(true); clearTimeout(idle.current); idle.current = window.setTimeout(() => { if (root.current?.querySelector('form input:focus')) return wake(); setNear(false) }, ms) }
@@ -87,7 +88,7 @@ function Stage() {
   }
   const endRight = () => { clearTimeout(right.current.t); if (right.current.long) { right.current.long = false; setBoost(false); return true } return false }
   return <>
-    <div ref={root} className={s.stage} data-theme="dark" data-area data-big={big || undefined} data-shown={shown || undefined} data-idle={(!shown && playing) || undefined}
+    <div ref={root} className={s.stage} data-theme="dark" data-area data-big={big || undefined} data-hdr={hdr || undefined} data-shown={shown || undefined} data-idle={(!shown && playing) || undefined}
       onPointerMove={() => { wake() }} onPointerLeave={() => { if (!right.current.long) wake(400) }}>
       <div ref={pic} className={s.pic} data-fit={fit}
         onClick={() => { if (blank) return; clearTimeout(click.current); if (pop) return closePop(); click.current = window.setTimeout(toggle, 210) }}
@@ -107,7 +108,7 @@ function Stage() {
   </>
 }
 function Host() {
-  const park = useRef<HTMLDivElement>(null), full = useRef<HTMLDivElement>(null), big = usePlayer((x) => x.layout === 'web' || x.layout === 'full')
+  const park = useRef<HTMLDivElement>(null), full = useRef<HTMLDivElement>(null), big = usePlayer((x) => x.layout === 'full')
   useLayoutEffect(() => { host.className = s.host; setHomes(park.current!, full.current!); boot() }, [])
   return <><div ref={park} className={s.park} /><div ref={full} className={s.full} data-on={big || undefined} />{createPortal(<Stage />, host)}</>
 }
